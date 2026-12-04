@@ -1,6 +1,7 @@
 namespace FullstackTemplate.FunctionalTests.FunctionalTests.Access;
 
 using System.Globalization;
+using System.Net;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -25,12 +26,15 @@ using global::Google.Protobuf;
 using global::Google.Protobuf.Reflection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol;
+using ModelContextProtocol.Client;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using OpenApi;
+using Shouldly;
 using TestUtilities;
 using TestUtilities.AccessSweep;
 
@@ -145,27 +149,119 @@ public class EndpointAccessSweepTests : TestBase
         await using var client = await CreateMcpClientAsync();
 
         // Act
-        var report = await SweepAsync(scenario, entrypoints, t => t.Target, McpCodes, async (tool, ids) =>
-        {
-            try
-            {
-                var result = await client.CallToolAsync(tool.Target.Key, tool.ArgumentsFor(ids));
-                if (result.IsError != true)
-                    return new Outcome("ok", "");
-                var text = string.Join(" ", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
-                var code = result.StructuredContent is { ValueKind: JsonValueKind.Object } content
-                    && content.TryGetProperty("code", out var property) ? property.GetString() : null;
-                return new Outcome(code ?? "tool error", text);
-            }
-            catch (McpException exception)
-            {
-                return new Outcome("protocol error", exception.Message);
-            }
-        }, [.. unregisteredTools]);
+        var report = await SweepAsync(scenario, entrypoints, t => t.Target, McpCodes,
+            (tool, ids) => CallToolAsync(client, tool, ids), [.. unregisteredTools]);
 
         // Assert
         report.WriteCoverageTable();
         report.ShouldHaveNoGaps();
+    }
+
+    [Test]
+    public async Task each_mcp_tool_lets_a_caller_with_only_its_tool_access_see_and_call_it()
+    {
+        // Arrange
+        var tools = (Services.GetRequiredService<IOptions<McpServerOptions>>().Value.ToolCollection ?? [])
+            .Where(tool => tool.Metadata.OfType<ToolAccessAttribute>().Any())
+            .OrderBy(tool => tool.ProtocolTool.Name, StringComparer.Ordinal)
+            .ToList();
+        var gaps = new List<string>();
+
+        // Act
+        foreach (var tool in tools)
+        {
+            var entrypoint = McpEntrypoint.From(tool);
+            var access = tool.Metadata.OfType<ToolAccessAttribute>().Single();
+            // Each tool gets a tenant of its own, because the test gives its member a permission
+            var scenario = await SweepScenario.AddAsync();
+            var (signInWithAccess, signInWithNoAccess) = CallersOf(access, scenario.Own);
+            var accessName = access.PermissionName ?? access.Kind.ToString();
+            var fix = "Give [ToolAccess] of the tool the permission that its handler checks, so that tools/list and the "
+                + "call agree with the handler.";
+
+            if (signInWithNoAccess is not null)
+            {
+                signInWithNoAccess();
+                await using var client = await CreateMcpClientAsync();
+                if ((await client.ListToolsAsync()).Any(listed => listed.Name == tool.ProtocolTool.Name))
+                    gaps.Add($"{tool.ProtocolTool.Name}: a caller with no {accessName} sees it in tools/list. {fix}");
+            }
+
+            await signInWithAccess();
+            await using (var client = await CreateMcpClientAsync())
+            {
+                if (!(await client.ListToolsAsync()).Any(listed => listed.Name == tool.ProtocolTool.Name))
+                    gaps.Add($"{tool.ProtocolTool.Name}: a caller with only {accessName} does not see it in tools/list. {fix}");
+                // With unknown IDs, so that only the permission check of the handler can deny the call. A rule on
+                // the record, such as the organizer of a workshop, runs after the load, which gives not_found.
+                var outcome = await CallToolAsync(client, entrypoint, scenario.Unknown);
+                if (outcome.Code == McpCodes.Forbidden)
+                    gaps.Add($"{tool.ProtocolTool.Name}: a caller with only {accessName} gets {outcome.Code} from the "
+                        + $"handler ({outcome.Detail}). {fix}");
+            }
+        }
+
+        // Assert
+        tools.ShouldNotBeEmpty();
+        gaps.ShouldBeEmpty();
+    }
+
+    // A caller with only the access of the tool, and a caller with no such access. Each member of a tenant can read, so a
+    // read tool has no caller with no access. The member of the tenant has no permission until the first sign-in gives
+    // it the one permission of the tool.
+    private (Func<Task> WithAccess, Action? WithNoAccess) CallersOf(ToolAccessAttribute access, TenantRecords tenant)
+    {
+        void SignInAsMember() => FactoryClient.SignInAsAppUser(tenant.Member.Identifier);
+
+        if (access.PermissionName is { } permission)
+        {
+            return (async () =>
+            {
+                await ExecuteDbContextAsync(async db =>
+                {
+                    var member = await db.Set<User>().Include(u => u.UserPermissions).SingleAsync(u => u.Id == tenant.Member.Id);
+                    member.AddPermission(Permission.Of(permission));
+                    await db.SaveChangesAsync();
+                });
+                SignInAsMember();
+            }, SignInAsMember);
+        }
+
+        return access.Kind switch
+        {
+            ToolAccessKind.Read => (() =>
+            {
+                SignInAsMember();
+                return Task.CompletedTask;
+            }, null),
+            ToolAccessKind.ManageAllTenants => (() =>
+            {
+                FactoryClient.SetFakeBearerToken(new Dictionary<string, object>
+                {
+                    ["client_id"] = TestingWebApplicationFactory.TrustedMachineClientId,
+                });
+                return Task.CompletedTask;
+            }, () => FactoryClient.SignInAsAppUser(tenant.Admin.Identifier)),
+            _ => throw new ArgumentOutOfRangeException(nameof(access), access.Kind, null),
+        };
+    }
+
+    private static async Task<Outcome> CallToolAsync(McpClient client, McpEntrypoint tool, RecordIds ids)
+    {
+        try
+        {
+            var result = await client.CallToolAsync(tool.Target.Key, tool.ArgumentsFor(ids));
+            if (result.IsError != true)
+                return new Outcome("ok", "");
+            var text = string.Join(" ", result.Content.OfType<TextContentBlock>().Select(block => block.Text));
+            var code = result.StructuredContent is { ValueKind: JsonValueKind.Object } content
+                && content.TryGetProperty("code", out var property) ? property.GetString() : null;
+            return new Outcome(code ?? "tool error", text);
+        }
+        catch (McpException exception)
+        {
+            return new Outcome("protocol error", exception.Message);
+        }
     }
 
     [Test]

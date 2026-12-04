@@ -2,8 +2,10 @@ namespace FullstackTemplate.Server.Domain.Attachments.Mappings;
 
 using Dtos;
 using Resources.Storage;
+using Riok.Mapperly.Abstractions;
 
-public static class AttachmentMapper
+[Mapper]
+public static partial class AttachmentMapper
 {
     /// <summary>Signs the URLs of each file. Call it only after the caller passed the read check of the owner.</summary>
     public static async Task<AttachmentListDto> ToAttachmentListDtoAsync<TAttachment>(
@@ -20,28 +22,37 @@ public static class AttachmentMapper
     public static async Task<AttachmentDto> ToAttachmentDtoAsync(this IAttachment attachment, ObjectStorage storage,
         DateTimeOffset now)
     {
-        var file = attachment.File;
-        var download = file.DownloadAt(now);
-        var preview = file.PreviewAt(now);
-        return new AttachmentDto
+        var download = attachment.File.DownloadAt(now);
+        var preview = attachment.File.PreviewAt(now);
+        return attachment.ToAttachmentDtoWithoutUrls() with
         {
-            Id = attachment.Id,
-            FileName = file.Name,
-            MediaType = file.MediaType,
-            // The upload rules keep each size under 2 GB, so the size fits
-            SizeBytes = checked((int)file.SizeBytes),
-            UploadedAt = attachment.UploadedAt,
             DownloadUrl = await storage.GetPresignedUrlAsync(download),
             PreviewUrl = preview is null ? null : await storage.GetPresignedUrlAsync(preview),
             UrlsExpireAt = download.ExpiresAt,
         };
     }
 
-    public static UploadRulesDto ToUploadRulesDto(this UploadRules rules) => new()
-    {
-        FileTypes = rules.FileTypes
-            .Select(t => new FileTypeDto { Name = t.Name, MediaType = t.MediaType, Extensions = [.. t.Extensions] })
-            .ToList(),
-        MaxSizeBytes = checked((int)rules.MaxSizeBytes),
-    };
+    [MapperIgnoreSource(nameof(UploadRules.MaxSizeMegabytes))]
+    [MapperIgnoreSource(nameof(UploadRules.FileTooLargeMessage))]
+    [MapperIgnoreSource(nameof(UploadRules.TypeNotAllowedMessage))]
+    public static partial UploadRulesDto ToUploadRulesDto(this UploadRules rules);
+
+    [MapperIgnoreSource(nameof(FileType.Description))]
+    [MapperIgnoreSource(nameof(FileType.CanPreview))]
+    [MapperIgnoreSource(nameof(FileType.ExtensionMismatchMessage))]
+    [MapperIgnoreSource(nameof(FileType.MediaTypeMismatchMessage))]
+    [MapperIgnoreSource(nameof(FileType.Signatures))]
+    private static partial FileTypeDto ToFileTypeDto(FileType type);
+
+    [MapProperty(nameof(@IAttachment.File.Name), nameof(AttachmentDto.FileName))]
+    [MapProperty(nameof(@IAttachment.File.MediaType), nameof(AttachmentDto.MediaType))]
+    [MapProperty(nameof(@IAttachment.File.SizeBytes), nameof(AttachmentDto.SizeBytes))]
+    [MapperIgnoreSource(nameof(IAttachment.TenantId))]
+    [MapperIgnoreTarget(nameof(AttachmentDto.DownloadUrl))]
+    [MapperIgnoreTarget(nameof(AttachmentDto.PreviewUrl))]
+    [MapperIgnoreTarget(nameof(AttachmentDto.UrlsExpireAt))]
+    private static partial AttachmentDto ToAttachmentDtoWithoutUrls(this IAttachment attachment);
+
+    // The upload rules keep each size under 2 GB, so the size fits
+    private static int ToInt32(long bytes) => checked((int)bytes);
 }

@@ -1,0 +1,11 @@
+# The name and the parameters of each released MCP tool of the Server, one tool on each line:
+# name required:type optional?:type
+# A released tool keeps its name and its parameters, and gets no new required parameter. See ReleasedMcpToolTests.
+add_tenant name:string
+get_tenant id:string
+list_tenants filters?:null|string pageNumber?:integer|null pageSize?:integer|null sortOrder?:null|string
+update_tenant id:string name:string version:integer
+# example:start
+cancel_workshop id:string
+list_workshops filters?:null|string pageNumber?:integer|null pageSize?:integer|null sortOrder?:null|string
+# example:end

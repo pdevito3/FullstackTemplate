@@ -110,6 +110,24 @@ public class EntrypointBoundaryTests
     }
 
     [Test]
+    public void adapters_do_not_check_a_permission()
+    {
+        // Act & Assert
+        Server.Value.AdaptersThatCheckAPermission().ShouldBeEmpty(
+            "An adapter sends a MediatR request and checks nothing, so each entrypoint gets the same check. Remove the " +
+            "Caller or IPermissionGuard use from the adapter, and require the permission in the handler.");
+    }
+
+    [Test]
+    public void adapters_do_not_catch_an_exception()
+    {
+        // Act & Assert
+        Server.Value.AdaptersThatCatch().ShouldBeEmpty(
+            "An adapter lets each exception go, so each entrypoint gives the same response. Remove the try and catch " +
+            "from the adapter. The exception handler of the transport maps each domain exception to its response.");
+    }
+
+    [Test]
     public void each_kind_of_server_type_is_found()
     {
         // Act
@@ -233,6 +251,29 @@ public class EntrypointBoundaryTests
         [
             "FullstackTemplate.ArchitectureFixtures.Core.Handlers.LoadBeforeTheCheck",
             "FullstackTemplate.ArchitectureFixtures.Core.Handlers.SetBeforeAGuardMethod",
+        ]);
+    }
+
+    [Test]
+    public void rule_9_finds_an_adapter_that_checks_a_permission()
+    {
+        // Act & Assert
+        Fixtures.Value.AdaptersThatCheckAPermission().ShouldBe(
+        [
+            "FullstackTemplate.ArchitectureFixtures.Adapters.Rules.EndpointWithPermissionCheck",
+            "FullstackTemplate.ArchitectureFixtures.Adapters.Rules.ToolWithCaller",
+        ]);
+    }
+
+    [Test]
+    public void rule_10_finds_an_adapter_that_catches_or_filters_an_exception()
+    {
+        // Act & Assert
+        Fixtures.Value.AdaptersThatCatch().ShouldBe(
+        [
+            "FullstackTemplate.ArchitectureFixtures.Adapters.Rules.EndpointWithBareCatch",
+            "FullstackTemplate.ArchitectureFixtures.Adapters.Rules.EndpointWithCatch",
+            "FullstackTemplate.ArchitectureFixtures.Adapters.Rules.ToolWithFilter",
         ]);
     }
 

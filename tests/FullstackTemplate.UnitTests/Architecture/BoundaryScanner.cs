@@ -56,6 +56,9 @@ public sealed partial class BoundaryScanner(
         "ModelContextProtocol",
     ];
 
+    /// <summary>The types whose <c>Require*</c> methods check a permission.</summary>
+    private static readonly string[] PermissionCheckTypes = [typeof(Caller).FullName!, typeof(IPermissionGuard).FullName!];
+
     private readonly Assembly _assembly = assembly;
     private readonly string _rootNamespace = rootNamespace;
     private readonly string _sharedPlumbing = rootNamespace + ".Resources.Entrypoints";
@@ -227,6 +230,28 @@ public sealed partial class BoundaryScanner(
             .ToArray();
     }
 
+    /// <summary>
+    /// Rule 9: the adapters that use <see cref="Caller"/> or <see cref="IPermissionGuard"/>. The handler checks the
+    /// permission, so each entrypoint gets the same check.
+    /// </summary>
+    public string[] AdaptersThatCheckAPermission()
+        => TypesWithDependencyOnAny(AdapterTypes(), PermissionCheckTypes, []);
+
+    /// <summary>
+    /// Rule 10: the adapters with a catch or a filter block. The exception handler of the entrypoint maps each domain
+    /// exception to a response, so each entrypoint gives the same response. The catch that the compiler adds to the
+    /// state machine of an async method, or for an <c>await using</c>, does not count.
+    /// </summary>
+    public string[] AdaptersThatCatch()
+        => AdapterTypes()
+            .Where(type => type.Methods.Any(method => method.HasBody && method.Body.ExceptionHandlers.Any(handler =>
+                handler.HandlerType is ExceptionHandlerType.Catch or ExceptionHandlerType.Filter
+                && !IsAsyncMachineCatch(handler) && !IsAwaitUsingCatch(handler))))
+            .Select(type => Outermost(type).FullName)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
     /// <summary>The top-level adapter types.</summary>
     public HashSet<string> AdapterNames()
         => AllTypes()
@@ -306,6 +331,35 @@ public sealed partial class BoundaryScanner(
            || name.Equals("identifier", StringComparison.OrdinalIgnoreCase)
            || name.EndsWith("Id", StringComparison.Ordinal);
 
+    // Each type of an adapter, also its nested types, its lambdas, and the state machines of its async methods
+    private IEnumerable<TypeDefinition> AdapterTypes()
+    {
+        var adapterNames = AdapterNames();
+        return AllTypes().Where(t => adapterNames.Contains(Outermost(t).FullName));
+    }
+
+    // The state machine of an async method catches each exception and gives it to the builder of the task
+    private static bool IsAsyncMachineCatch(ExceptionHandler handler)
+    {
+        for (var instruction = handler.HandlerStart; instruction is not null && instruction != handler.HandlerEnd; instruction = instruction.Next)
+            if (instruction.Operand is MethodReference { Name: "SetException" } method
+                && method.DeclaringType.Namespace == "System.Runtime.CompilerServices")
+                return true;
+        return false;
+    }
+
+    // An await using keeps the exception of its body in a variable, and throws it again after DisposeAsync. A catch
+    // with no type in C# pops the exception instead
+    private static bool IsAwaitUsingCatch(ExceptionHandler handler)
+    {
+        if (handler.CatchType?.FullName != typeof(object).FullName || handler.HandlerStart.OpCode.Code == Code.Pop)
+            return false;
+        for (var instruction = handler.HandlerStart; instruction is not null && instruction != handler.HandlerEnd; instruction = instruction.Next)
+            if (instruction.OpCode.Code is Code.Call or Code.Callvirt or Code.Newobj)
+                return false;
+        return true;
+    }
+
     private bool IsAdapter(TypeDefinition type)
     {
         var reflected = _assembly.GetType(type.FullName.Replace('/', '+'));
@@ -384,8 +438,6 @@ public sealed partial class BoundaryScanner(
         }
         return checks;
     }
-
-    private static readonly string[] PermissionCheckTypes = [typeof(Caller).FullName!, typeof(IPermissionGuard).FullName!];
 
     // A Require* method of Caller or IPermissionGuard, or a method that calls one
     private static bool CallsAny(Instruction instruction, HashSet<string> checks)

@@ -260,3 +260,99 @@ namespace FullstackTemplate.ArchitectureFixtures.Adapters
             => Task.FromResult(HandWrittenGrpcMappings.ToMessage(new FixtureDb()));
     }
 }
+
+namespace FullstackTemplate.ArchitectureFixtures.Adapters.Rules
+{
+    using FullstackTemplate.Server.Domain.Users;
+    using FullstackTemplate.Server.Exceptions;
+    using FullstackTemplate.Server.Resources.Entrypoints.Http;
+    using MediatR;
+    using Microsoft.AspNetCore.Builder;
+    using Microsoft.AspNetCore.Http;
+    using Microsoft.AspNetCore.Routing;
+    using ModelContextProtocol.Server;
+
+    // Not rule 7: an async endpoint, whose state machine has the catch of the compiler only
+    public sealed class CleanAsyncEndpoint : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapPost("/clean-async",
+            async (ISender sender) => Results.Ok(await sender.Send(new Core.CleanRunAgainCommand(1))));
+    }
+
+    // Not rule 7: an await using, whose catch the compiler adds
+    public sealed class CleanAwaitUsingEndpoint : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapPost("/clean-await-using",
+            async (ISender sender) =>
+            {
+                await using var stream = new MemoryStream();
+                return Results.Ok(await sender.Send(new Core.CleanRunAgainCommand((int)stream.Length)));
+            });
+    }
+
+    // Rule 10: a catch with no type
+    public sealed class EndpointWithBareCatch : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapGet("/bare-catch", () =>
+        {
+            try
+            {
+                return Results.Ok();
+            }
+            catch
+            {
+                return Results.NotFound();
+            }
+        });
+    }
+
+    // Rule 9: an endpoint checks a permission
+    public sealed class EndpointWithPermissionCheck : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapGet("/check",
+            async (IPermissionGuard guard, CancellationToken ct) => await guard.RequireAsync(Permission.ReadUsers(), ct));
+    }
+
+    // Rule 9: an MCP tool takes the caller
+    [McpServerToolType]
+    public static class ToolWithCaller
+    {
+        [McpServerTool(Name = "caller")]
+        public static bool Run(Caller caller) => caller.IsRecognized;
+    }
+
+    // Rule 10: an endpoint catches a domain exception in its async lambda
+    public sealed class EndpointWithCatch : IEndpoint
+    {
+        public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapPost("/catch",
+            async (ISender sender) =>
+            {
+                try
+                {
+                    return Results.Ok(await sender.Send(new Core.CleanRunAgainCommand(1)));
+                }
+                catch (NotFoundException)
+                {
+                    return Results.NotFound();
+                }
+            });
+    }
+
+    // Rule 10: an MCP tool filters an exception
+    [McpServerToolType]
+    public static class ToolWithFilter
+    {
+        [McpServerTool(Name = "filter")]
+        public static int Run(string value)
+        {
+            try
+            {
+                return int.Parse(value, System.Globalization.CultureInfo.InvariantCulture);
+            }
+            catch (FormatException) when (value.Length > 0)
+            {
+                return 0;
+            }
+        }
+    }
+}

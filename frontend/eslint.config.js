@@ -634,6 +634,39 @@ const builderImportRules = {
   })),
 }
 
+// docs/frontend/code-style.md, sections "TypeScript", "React components", and "Files and imports".
+const codeStyleRules = [
+  { selector: 'TSEnumDeclaration', message: 'Do not use an enum. Use a string union, and make a list of its options with `as const`.' },
+  {
+    selector: "CallExpression[callee.property.name='then']",
+    message: 'Do not chain .then. Write an async function and await the promise.',
+  },
+  {
+    selector: "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='forwardRef'], MemberExpression[property.name='forwardRef']",
+    message: 'React 19 passes ref as a prop. Take `ref` from the props, and do not use forwardRef.',
+  },
+]
+const barrelRules = [{
+  selector: 'ExportAllDeclaration, ExportNamedDeclaration[source]',
+  message: 'Do not make a barrel file. Import from the file that has the code. An index.ts holds code or types of its own.',
+}]
+const kebabCaseName = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*\.tsx?$/
+// TanStack Router reads a prefix of a route file: $ for a path param, _ for a pathless route, and __root for the root.
+const routeFileName = /^(\$|_{1,2})?[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*\.tsx?$/
+const kebabCaseFileRule = {
+  meta: { type: 'problem', schema: [], messages: { name: 'Name the file in kebab case, such as `user-card.tsx`: lowercase words joined by a dash.' } },
+  create(context) {
+    const path = context.filename.replaceAll('\\', '/')
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    return {
+      Program(node) {
+        if (!(path.includes('/src/routes/') ? routeFileName : kebabCaseName).test(name))
+          context.report({ node, loc: { line: 1, column: 0 }, messageId: 'name' })
+      },
+    }
+  },
+}
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -643,6 +676,9 @@ export const spaChecksPlugin = {
     'task-selectors': restrictedSyntax,
     'login-url': restrictedSyntax,
     'builder-imports': restrictedImports,
+    'code-style': restrictedSyntax,
+    'no-barrel': restrictedSyntax,
+    'kebab-case-file': kebabCaseFileRule,
   },
 }
 
@@ -709,6 +745,27 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx}'],
     plugins: { spa: spaChecksPlugin },
     rules: { 'spa/dto-types': ['error', ...dtoTypeRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/routeTree.gen.ts'],
+    rules: {
+      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+      'no-nested-ternary': 'error',
+      'spa/code-style': ['error', ...codeStyleRules],
+      'spa/kebab-case-file': 'error',
+    },
+  },
+  {
+    // A .d.ts file declares the default export of a module that Vite loads, such as an SVG.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.d.ts'],
+    rules: { 'import-x/no-default-export': 'error' },
+  },
+  {
+    files: ['src/**/index.ts'],
+    rules: { 'spa/no-barrel': ['error', ...barrelRules] },
   },
   {
     files: ['src/**/*.{ts,tsx}'],

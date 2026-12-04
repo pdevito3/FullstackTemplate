@@ -45,7 +45,7 @@ function ResponsiveDialogClose({
   )
 }
 
-type ScrollPadding = { top: number; bottom: number }
+interface ScrollPadding { top: number; bottom: number }
 
 const ScrollPaddingContext = React.createContext<React.Dispatch<React.SetStateAction<ScrollPadding>> | null>(null)
 

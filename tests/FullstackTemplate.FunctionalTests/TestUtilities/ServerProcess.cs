@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using Microsoft.AspNetCore.Connections;
 using FullstackTemplate.Server.Databases;
 using FullstackTemplate.Server.Resources.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -16,6 +17,7 @@ using Microsoft.Extensions.Hosting;
 public sealed class ServerProcess : IAsyncDisposable
 {
     private static readonly TimeSpan StartLimit = TimeSpan.FromMinutes(1);
+    private const int MaxStarts = 3;
 
     /// <summary>The build output of the Server, in the configuration and the framework of the test build.</summary>
     private static readonly string ServerDirectory = FindServerDirectory();
@@ -35,8 +37,25 @@ public sealed class ServerProcess : IAsyncDisposable
     /// <summary>Each line that the process wrote to its console, in order.</summary>
     public IReadOnlyList<string> Output => [.. _output];
 
-    /// <summary>Starts the Server and waits until <c>/health</c> gives 200, so the migration is done.</summary>
+    /// <summary>
+    /// Starts the Server and waits until <c>/health</c> gives 200, so the migration is done. Another process can take
+    /// the free port before the Server binds it, so a start that fails to bind runs again on a new port.
+    /// </summary>
     public static async Task<ServerProcess> StartAsync(ServerRole role, string connectionString)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await StartOnFreePortAsync(role, connectionString);
+            }
+            catch (PortTakenException) when (attempt < MaxStarts)
+            {
+            }
+        }
+    }
+
+    private static async Task<ServerProcess> StartOnFreePortAsync(ServerRole role, string connectionString)
     {
         var address = new Uri($"http://127.0.0.1:{FreePort()}");
         var start = new ProcessStartInfo("dotnet")
@@ -90,8 +109,14 @@ public sealed class ServerProcess : IAsyncDisposable
         while (true)
         {
             if (_process.HasExited)
-                throw new InvalidOperationException(
-                    $"The Server stopped with exit code {_process.ExitCode}.{Environment.NewLine}{string.Join(Environment.NewLine, Output)}");
+            {
+                // HasExited can be true before the readers get the last lines, and the wait gives them all
+                await _process.WaitForExitAsync();
+                var message = $"The Server stopped with exit code {_process.ExitCode}.{Environment.NewLine}{string.Join(Environment.NewLine, Output)}";
+                if (Output.Any(line => line.Contains(nameof(AddressInUseException), StringComparison.Ordinal)))
+                    throw new PortTakenException(message);
+                throw new InvalidOperationException(message);
+            }
             if (waited.Elapsed > StartLimit)
                 throw new TimeoutException(
                     $"The Server was not healthy after {StartLimit}.{Environment.NewLine}{string.Join(Environment.NewLine, Output)}");
@@ -133,4 +158,6 @@ public sealed class ServerProcess : IAsyncDisposable
 
         return Path.Combine(root.FullName, "FullstackTemplate.Server", "bin", configuration, framework);
     }
+
+    private sealed class PortTakenException(string message) : Exception(message);
 }

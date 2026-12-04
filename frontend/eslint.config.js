@@ -667,6 +667,19 @@ const kebabCaseFileRule = {
   },
 }
 
+// docs/frontend/server-state.md, rule 8: the SPA shows what the Server allows. It does not copy a permission check.
+const permissionCheckMessage = 'Do not check a permission in the SPA. Show what the Server allows with allowedActions or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of docs/backend/dtos-and-mappings.md).'
+const permissionCheckRules = [
+  {
+    selector: "CallExpression[callee.property.name=/^(includes|has|indexOf)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i])[arguments.0.type='Literal']",
+    message: permissionCheckMessage,
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(some|every|find|findIndex|filter)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i])",
+    message: permissionCheckMessage,
+  },
+]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -679,6 +692,7 @@ export const spaChecksPlugin = {
     'code-style': restrictedSyntax,
     'no-barrel': restrictedSyntax,
     'kebab-case-file': kebabCaseFileRule,
+    'permission-check': restrictedSyntax,
   },
 }
 
@@ -756,6 +770,11 @@ export default tseslint.config(
       'spa/code-style': ['error', ...codeStyleRules],
       'spa/kebab-case-file': 'error',
     },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/permission-check': ['error', ...permissionCheckRules] },
   },
   {
     // A .d.ts file declares the default export of a module that Vite loads, such as an SVG.

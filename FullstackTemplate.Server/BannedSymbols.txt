@@ -271,3 +271,8 @@ P:System.DateTime.Today;Take today with ZonedDate.TodayAt(zone, now). The date o
 P:System.DateTime.Now;Take the time from the TimeProvider (GetUtcNow), and today with ZonedDate.TodayAt(zone, now).
 P:System.DateTimeOffset.Now;Take the time from the TimeProvider (GetUtcNow), and today with ZonedDate.TodayAt(zone, now).
 M:System.DateOnly.FromDateTime(System.DateTime);Take today with ZonedDate.TodayAt(zone, now). The UTC date is not the local date.
+// QueryKitInputExtensions refuses the fields that a list cannot filter or sort on, and gives 400 with the name of the
+// parameter for a value that QueryKit cannot apply. A direct QueryKit call skips both. Only that file suppresses this ban.
+T:QueryKit.QueryKitExtensions;Filter and sort a list with ApplyFilters and ApplySortOrder of QueryKitInputExtensions.
+T:QueryKit.FilterParser;Filter and sort a list with ApplyFilters and ApplySortOrder of QueryKitInputExtensions.
+T:QueryKit.SortParser;Filter and sort a list with ApplyFilters and ApplySortOrder of QueryKitInputExtensions.

@@ -50,6 +50,7 @@ public partial class BannedApiSuppressionTests
         "FullstackTemplate.Server/Resources/Entrypoints/Http/OpenApi/FixedNamesTransformer.cs",
         "FullstackTemplate.Server/Resources/Entrypoints/Http/OpenApi/SchemaLimitsTransformer.cs",
         "FullstackTemplate.Server/Resources/Jobs/JobWriter.cs",
+        "FullstackTemplate.Server/Resources/QueryKitInputExtensions.cs",
         "FullstackTemplate.Server/Resources/RequestValidationBehavior.cs",
         "FullstackTemplate.Server/Resources/SchemaMaxLengthAttribute.cs",
         "FullstackTemplate.Server/Resources/SchemaMaximumAttribute.cs",

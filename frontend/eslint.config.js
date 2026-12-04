@@ -608,10 +608,17 @@ const dtoTypeRules = [
   { selector: 'TSTypeAliasDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
 ]
 
+// .agents/skills/writing-tests/SKILL.md: to prove that only N toasts show, read count() once.
+const toastCountRules = [{
+  selector: "CallExpression[callee.property.name='toHaveCount']:not([arguments.0.value=0])[callee.object.callee.name='expect']:matches([callee.object.arguments.0.property.name=/toasts?$/i], [callee.object.arguments.0.callee.property.name=/toasts?$/i])",
+  message: 'toHaveCount retries, so it passes when a toast closes. To prove that only N toasts show, wait for the toast with toBeVisible, then read the count once: `expect(await at.toasts.count()).toBe(N)`.',
+}]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
     'dto-types': restrictedSyntax,
+    'toast-count': restrictedSyntax,
   },
 }
 
@@ -733,6 +740,7 @@ export default tseslint.config(
   {
     files: ['tests/**/*.spec.ts'],
     rules: {
+      'spa/toast-count': ['error', ...toastCountRules],
       'no-restricted-syntax': ['error', ...testFileRules, ...specFileRules],
       'no-restricted-imports': [
         'error',

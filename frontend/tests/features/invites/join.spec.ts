@@ -397,7 +397,7 @@ test.describe('a signed-in user with no tenant opens an invite link', () => {
     await join.claimAndGoHome()
 
     await expect(join.at.toast('You joined Acme.')).toBeVisible()
-    await expect(join.at.toasts).toHaveCount(1)
+    expect(await join.at.toasts.count()).toBe(1)
     await expect(join.at.homeHeading).toBeFocused()
     await expect(join.at.startTenantNotice).toHaveCount(0)
     expect(await join.storedToken()).toBeNull()
@@ -470,7 +470,7 @@ test.describe('a signed-in user with no tenant opens an invite link', () => {
 
       await expect(page).toHaveURL('/')
       await expect(join.at.toast('You joined Acme.')).toBeVisible()
-      await expect(join.at.toasts).toHaveCount(1)
+      expect(await join.at.toasts.count()).toBe(1)
       expect(await join.storedToken()).toBeNull()
     })
   }

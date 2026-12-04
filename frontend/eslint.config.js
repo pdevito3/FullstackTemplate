@@ -845,6 +845,47 @@ const autoFocusRules = [{
   message: 'Do not move the focus when a page opens. The root layout moves the focus to the heading of the page, so a screen reader starts at the top. Use autoFocus only for a field in a dialog.',
 }]
 
+// docs/frontend.md, section "Sessions", and docs/frontend/code-style.md, sections "Components" and "Styles".
+const loginPageRules = [
+  {
+    selector: 'Literal[value=/^\\u002Fbff\\u002Flogin/], TemplateElement[value.raw=/^\\u002Fbff\\u002Flogin/]',
+    message: 'Go to the login only through the functions of src/domain/auth/apis/auth-actions.ts. A page always has a session, so it has no login link.',
+  },
+  {
+    selector: "JSXElement[openingElement.name.name=/^(Button|Link)$/] > JSXText[value=/^\\s*(log ?in|sign ?in)\\s*$/i]",
+    message: 'Do not add a Login button or a signed-out state to a page. The root route sends a visitor with no session to the login before a page shows.',
+  },
+]
+const componentRules = [
+  {
+    selector: "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='onClick']",
+    message: 'Use onPress on a React Aria Button, not onClick. onPress also takes a press of the keyboard and of a touch screen.',
+  },
+  {
+    selector: "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='disabled']",
+    message: 'Use isDisabled on a React Aria Button, not disabled. For a button that becomes unavailable while it has the focus, use aria-disabled and ignore the press.',
+  },
+  {
+    selector: "JSXOpeningElement[name.name=/Trigger$/] > JSXAttribute[name.name='render']",
+    message: 'Do not use a render prop on a trigger. Put the trigger and its overlay as children of the trigger component, such as a Button and a DropdownMenu in a DropdownMenuTrigger.',
+  },
+]
+const paletteColorRules = [{
+  selector: "Literal[value=/(^|[\\s:])(bg|text|border|ring|fill|stroke)-((red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\\d|black\\b|white\\b)/], TemplateElement[value.raw=/(^|[\\s:])(bg|text|border|ring|fill|stroke)-((red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\\d|black\\b|white\\b)/]",
+  message: 'Use a theme token, such as bg-muted, text-muted-foreground, or border-primary/20. The dark theme does not change a fixed palette color.',
+}]
+const toastImports = {
+  paths: [
+    { name: 'sonner', message: 'Show a toast with Notification.success, error, info, or warning from @/components/notification.' },
+    { name: 'react-aria-components/Toast', message: 'Show a toast with Notification.success, error, info, or warning from @/components/notification.' },
+    {
+      name: 'react-aria-components',
+      importNames: ['UNSTABLE_Toast', 'UNSTABLE_ToastContent', 'UNSTABLE_ToastQueue', 'UNSTABLE_ToastRegion'],
+      message: 'Show a toast with Notification.success, error, info, or warning from @/components/notification.',
+    },
+  ],
+}
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -871,6 +912,10 @@ export const spaChecksPlugin = {
     'querykit-text': restrictedSyntax,
     'table-label': restrictedSyntax,
     'no-autofocus': restrictedSyntax,
+    'login-page': restrictedSyntax,
+    'components': restrictedSyntax,
+    'palette-colors': restrictedSyntax,
+    'toast-imports': restrictedImports,
   },
 }
 
@@ -1001,6 +1046,26 @@ export default tseslint.config(
     files: ['src/**/*.tsx'],
     ignores: ['src/components/ui/**', 'src/**/*.test.tsx'],
     rules: { 'spa/table-label': ['error', ...tableLabelRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/components': ['error', ...componentRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/domain/auth/apis/auth-actions.ts', 'src/routes/__root.tsx', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/login-page': ['error', ...loginPageRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/ui/**', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/palette-colors': ['error', ...paletteColorRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/notification.ts', 'src/components/toaster.tsx', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/toast-imports': ['error', toastImports] },
   },
   {
     files: ['src/routes/**/*.tsx'],

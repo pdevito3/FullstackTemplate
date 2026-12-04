@@ -62,6 +62,9 @@ If a site calls a banned API, suppress RS0030 on the method. Start the justifica
 - `Activator.CreateInstance(Type)`, `Activator.CreateInstance(Type, object[])`, `Activator.CreateInstance(Type, bool)`, and `Activator.CreateInstance<T>()`.
 - `Type.GetProperties()` and `Type.GetProperties(BindingFlags)`.
 - The calls that read, write, or run a member through reflection: each overload of `MethodBase.Invoke`, `ConstructorInfo.Invoke`, `PropertyInfo.GetValue`, `PropertyInfo.SetValue`, `FieldInfo.GetValue`, `FieldInfo.SetValue`, and `Type.InvokeMember`.
+- The HTTP JSON helpers that serialize by reflection: each overload with no `JsonTypeInfo` or context of `JsonContent.Create`, the `HttpClient` JSON calls (`PostAsJsonAsync`, `GetFromJsonAsync`, and the others), `ReadFromJsonAsync`, `WriteAsJsonAsync`, `Results.Json`, and `TypedResults.Json`.
+
+`FullstackTemplate.Bff/BannedSymbols.txt` bans the same HTTP JSON helpers in the BFF.
 
 The build does not ban `GetCustomAttribute`, `MakeGenericType`, `MakeGenericMethod`, `GetField`, or the `JsonSerializer` overloads with no `JsonTypeInfo`. The `source-generators` skill and the review catch these.
 

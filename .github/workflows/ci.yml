@@ -100,6 +100,9 @@ jobs:
       - name: Test the layout checks of the verify sweep
         run: node --test .agents/skills/verify-fullstack-template/scripts/sweep.test.mjs
 
+      - name: Test the shape and index of the verify feature map
+        run: node --test .agents/skills/verify-fullstack-template/scripts/features.test.mjs
+
       # .vitest/attachments/ has the failure screenshot and the Playwright trace of each failed component test
       - name: Upload the test reports
         if: failure()

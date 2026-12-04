@@ -746,6 +746,22 @@ const removeQueriesRules = [{
   message: 'A mutation hook does not remove the detail query: the open page then reads the record again and shows a 404. Call leaveDeletedRecord from @/lib/leave-deleted-record in the onSuccess of mutate on the page.',
 }]
 
+// docs/frontend.md, sections "Bundle size", "Links", and "Forms": search params, links, and form limits come from the contract.
+const searchParamRules = [{
+  selector: ":matches(Property[key.name='validateSearch'], VariableDeclarator[id.name=/search(Schema|Params)$/i]) > CallExpression[callee.property.name='object'] > ObjectExpression.arguments:first-child > Property:not([value.callee.property.name='catch'][value.arguments.0.name='undefined'])",
+  message: 'End each search param with .catch(undefined), so that a value that the contract refuses falls back to the default and the page still opens. Take the param schema from the contract, such as getUserListQueryPageNumberSchema.catch(undefined).',
+}]
+const contractRules = [
+  {
+    selector: "JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > TemplateLiteral",
+    message: 'Do not build the path as a string. TypeScript does not check it. Give the path of the route in `to` and its params in `params`: <Link to="/users/$id" params={{ id }}>.',
+  },
+  {
+    selector: "CallExpression[callee.object.type='CallExpression'][callee.property.name='max'][arguments.0.type='Literal'], CallExpression[callee.object.type='CallExpression'][callee.property.name='min'][arguments.0.type='Literal']:not([arguments.0.value=1])",
+    message: 'Do not copy a limit of the contract. Read it from the generated Zod schema with stringWithMaxLengthOf, maxLengthOf, minimumOf, or maximumOf from @/lib/api-contract. The Server counts code points, but .max() counts UTF-16 units.',
+  },
+]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -761,6 +777,8 @@ export const spaChecksPlugin = {
     'permission-check': restrictedSyntax,
     'query-rules': restrictedSyntax,
     'remove-queries': restrictedSyntax,
+    'search-params': restrictedSyntax,
+    'contract-values': restrictedSyntax,
   },
 }
 
@@ -853,6 +871,15 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/*.d.ts'],
     rules: { 'import-x/no-default-export': 'error' },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/api-contract.ts', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/contract-values': ['error', ...contractRules] },
+  },
+  {
+    files: ['src/routes/**/*.{ts,tsx}'],
+    rules: { 'spa/search-params': ['error', ...searchParamRules] },
   },
   {
     files: ['src/**/apis/**/*.{ts,tsx}'],

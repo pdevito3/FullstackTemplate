@@ -128,6 +128,32 @@ public class EntrypointBoundaryTests
     }
 
     [Test]
+    public void a_command_that_runs_again_saves_once()
+    {
+        // Act & Assert
+        Server.Value.RunAgainHandlersThatSaveMoreThanOnce().ShouldBeEmpty(
+            "Make each change of the command, then call SaveChangesAsync one time at the end of the handler. A run again " +
+            "discards the tracked changes, so a first save that committed runs again.");
+    }
+
+    [Test]
+    public void a_handler_takes_at_most_one_root_lock()
+    {
+        // Act & Assert
+        Server.Value.HandlersThatTakeMoreThanOneLock().ShouldBeEmpty(
+            "Do all the work that needs the lock in one RootLock.Tenant.RunSharedAsync or RunExclusiveAsync call.");
+    }
+
+    [Test]
+    public void only_an_entrypoint_creates_a_command_whose_handler_takes_a_lock()
+    {
+        // Act & Assert
+        Server.Value.CoreThatCreatesALockingRequest().ShouldBeEmpty(
+            "MediatR runs the handler in the scope of the sender, so a sender that holds a lock or a transaction waits " +
+            "on itself. Send the command from an entrypoint, or call the domain method in the handler.");
+    }
+
+    [Test]
     public void each_kind_of_server_type_is_found()
     {
         // Act
@@ -196,6 +222,7 @@ public class EntrypointBoundaryTests
         [
             "FullstackTemplate.ArchitectureFixtures.Core.CoreWithAsyncRunAgainCommand",
             "FullstackTemplate.ArchitectureFixtures.Core.CoreWithRunAgainCommand",
+            "FullstackTemplate.ArchitectureFixtures.Core.CoreWithRunAgainCopy",
             "FullstackTemplate.ArchitectureFixtures.Core.CoreWithRunAgainStructInPlace",
             "FullstackTemplate.ArchitectureFixtures.Core.CoreWithRunAgainStructOfDefault",
             "FullstackTemplate.ArchitectureFixtures.Core.RunAgainCommandWithFactory",
@@ -275,6 +302,30 @@ public class EntrypointBoundaryTests
             "FullstackTemplate.ArchitectureFixtures.Adapters.Rules.EndpointWithCatch",
             "FullstackTemplate.ArchitectureFixtures.Adapters.Rules.ToolWithFilter",
         ]);
+    }
+
+    [Test]
+    public void rule_11_finds_a_command_that_runs_again_and_saves_twice()
+    {
+        // Act & Assert
+        Fixtures.Value.RunAgainHandlersThatSaveMoreThanOnce()
+            .ShouldBe(["FullstackTemplate.ArchitectureFixtures.Core.Handlers.SaveTwice/Handler"]);
+    }
+
+    [Test]
+    public void rule_12_finds_a_handler_with_two_locks()
+    {
+        // Act & Assert
+        Fixtures.Value.HandlersThatTakeMoreThanOneLock()
+            .ShouldBe(["FullstackTemplate.ArchitectureFixtures.Core.Handlers.TwoLocks/Handler"]);
+    }
+
+    [Test]
+    public void rule_13_finds_core_that_creates_a_locking_command()
+    {
+        // Act & Assert
+        Fixtures.Value.CoreThatCreatesALockingRequest()
+            .ShouldBe(["FullstackTemplate.ArchitectureFixtures.Core.Handlers.CoreWithLockingCommand"]);
     }
 
     [Test]

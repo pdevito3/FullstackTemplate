@@ -252,6 +252,55 @@ public sealed partial class BoundaryScanner(
             .Order(StringComparer.Ordinal)
             .ToArray();
 
+    /// <summary>
+    /// Rule 11: the handlers of an <see cref="IRunsAgainWhenRaced"/> request with more than one save. A run again
+    /// discards the tracked changes of the lost run, so a first save that committed would run again with the second.
+    /// The handler makes each change, then saves one time. A save in a lambda or an async method of the handler counts.
+    /// </summary>
+    public string[] RunAgainHandlersThatSaveMoreThanOnce()
+        => RequestHandlers()
+            .Where(handler => HandledRequests(handler).Any(r => RunAgainRequest(r) is not null))
+            .Where(handler => CallSites(handler, IsSave) > 1)
+            .Select(handler => handler.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Rule 12: the handlers that take a root lock more than one time. A second lock while the first is held can
+    /// deadlock with a request that takes them in the other order, and a second lock after the first is free loses
+    /// what the first one guarded.
+    /// </summary>
+    public string[] HandlersThatTakeMoreThanOneLock()
+        => RequestHandlers()
+            .Where(handler => CallSites(handler, TakesARootLock) > 1)
+            .Select(handler => handler.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Rule 13: the core types that create a request whose handler takes a root lock. MediatR runs the handler in the
+    /// scope and the transaction of the sender, so a sender that holds a lock or an open transaction waits on itself.
+    /// Only an entrypoint sends such a request. The request type itself, such as its copy method, does not count.
+    /// </summary>
+    public string[] CoreThatCreatesALockingRequest()
+    {
+        var locking = RequestHandlers()
+            .Where(handler => CallSites(handler, TakesARootLock) > 0)
+            .SelectMany(HandledRequests)
+            .Select(r => r.FullName)
+            .ToHashSet(StringComparer.Ordinal);
+        return CoreTypes()
+            .Where(type => type.Methods
+                .Where(method => method.HasBody && method.Name != "<Clone>$")
+                .SelectMany(method => method.Body.Instructions)
+                .Any(i => CreatedType(i) is { } created && locking.Contains(created.FullName)
+                    && created.Resolve() is { } request && Outermost(request) != Outermost(type)))
+            .Select(type => Outermost(type).FullName)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
+
     /// <summary>The top-level adapter types.</summary>
     public HashSet<string> AdapterNames()
         => AllTypes()
@@ -395,9 +444,12 @@ public sealed partial class BoundaryScanner(
             || type.NestedTypes.Any(HasGeneratedCode);
     }
 
-    // A struct is also built in place, with call .ctor or initobj. A class calls the .ctor of its base with call.
+    // A struct is also built in place, with call .ctor or initobj. A class calls the .ctor of its base with call. A
+    // with expression calls the copy method of the record.
     private static bool CreatesARunAgainRequest(Instruction instruction) => instruction switch
     {
+        { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "<Clone>$" } clone }
+            => RunAgainRequest(clone.DeclaringType) is not null,
         { OpCode.Code: Code.Newobj, Operand: MethodReference constructor }
             => RunAgainRequest(constructor.DeclaringType) is not null,
         { OpCode.Code: Code.Call, Operand: MethodReference { Name: ".ctor" } constructor }
@@ -474,6 +526,39 @@ public sealed partial class BoundaryScanner(
         var body = machine?.Resolve()?.Methods.FirstOrDefault(m => m.Name == "MoveNext") ?? method;
         return body.HasBody ? body.Body.Instructions : [];
     }
+
+    // The type that an instruction builds: a new object, a struct in place, or a copy of a record
+    private static TypeReference? CreatedType(Instruction instruction) => instruction switch
+    {
+        { OpCode.Code: Code.Newobj, Operand: MethodReference constructor } => constructor.DeclaringType,
+        { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "<Clone>$" } clone } => clone.DeclaringType,
+        { OpCode.Code: Code.Initobj, Operand: TypeReference type } => type,
+        _ => null,
+    };
+
+    private IEnumerable<TypeDefinition> RequestHandlers() => AllTypes().Where(IsRequestHandler);
+
+    // The request types of the IRequestHandler interfaces of a handler
+    private static IEnumerable<TypeReference> HandledRequests(TypeDefinition handler)
+        => handler.Interfaces
+            .Select(i => i.InterfaceType)
+            .OfType<GenericInstanceType>()
+            .Where(i => i.ElementType.FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal))
+            .Select(i => i.GenericArguments[0]);
+
+    // The call sites in the methods of a type and of its nested types, such as its lambdas and its state machines
+    private static int CallSites(TypeDefinition type, Func<Instruction, bool> matches)
+        => type.Methods.Where(m => m.HasBody).Sum(m => m.Body.Instructions.Count(matches))
+           + type.NestedTypes.Sum(nested => CallSites(nested, matches));
+
+    private static bool IsSave(Instruction instruction)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "SaveChanges" or "SaveChangesAsync" } method }
+           && IsContext(method.DeclaringType);
+
+    private static bool TakesARootLock(Instruction instruction)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
+           && method.Name.StartsWith("Run", StringComparison.Ordinal)
+           && method.DeclaringType.FullName == "FullstackTemplate.Server.Databases.RootLock";
 
     private bool IsSharedPlumbing(TypeDefinition outer)
         => outer.Namespace == _sharedPlumbing || outer.Namespace.StartsWith(_sharedPlumbing + ".", StringComparison.Ordinal);

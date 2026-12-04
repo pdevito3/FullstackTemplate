@@ -99,3 +99,51 @@ public static class FilterOfAStaleVersion
         }
     }
 }
+
+// Rule 11: a command that runs again when raced, and saves two times
+public static class SaveTwice
+{
+    public sealed record Command(string Id) : IRequest<int>, FullstackTemplate.Server.Resources.IRunsAgainWhenRaced;
+
+    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command, int>
+    {
+        public async Task<int> Handle(Command request, CancellationToken cancellationToken)
+        {
+            var first = await dbContext.SaveChangesAsync(cancellationToken);
+            return first + await dbContext.SaveChangesAsync(cancellationToken);
+        }
+    }
+}
+
+// Not rule 11: a command that runs again saves one time, in the work of the lock
+public static class CleanSaveOnceInTheLock
+{
+    public sealed record Command(string TenantId) : IRequest<int>, FullstackTemplate.Server.Resources.IRunsAgainWhenRaced;
+
+    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command, int>
+    {
+        public Task<int> Handle(Command request, CancellationToken cancellationToken)
+            => RootLock.Tenant.RunExclusiveAsync(dbContext, request.TenantId, ct => dbContext.SaveChangesAsync(ct), cancellationToken);
+    }
+}
+
+// Rule 12: a handler that takes the lock two times
+public static class TwoLocks
+{
+    public sealed record Command(string TenantId) : IRequest<int>;
+
+    public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Command, int>
+    {
+        public async Task<int> Handle(Command request, CancellationToken cancellationToken)
+        {
+            var first = await RootLock.Tenant.RunSharedAsync(dbContext, request.TenantId, _ => Task.FromResult(1), cancellationToken);
+            return first + await RootLock.Tenant.RunSharedAsync(dbContext, request.TenantId, _ => Task.FromResult(1), cancellationToken);
+        }
+    }
+}
+
+// Rule 13: core creates a command whose handler takes a lock
+public static class CoreWithLockingCommand
+{
+    public static object Create() => new TwoLocks.Command("ten_fixture");
+}

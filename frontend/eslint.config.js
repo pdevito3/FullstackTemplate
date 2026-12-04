@@ -829,6 +829,12 @@ const variantImportRules = [{
   message: 'Import the variants from the *-variants.ts file and a hook from the use-*.ts file of the component, such as buttonVariants from @/components/ui/button-variants.',
 }]
 
+// .agents/skills/frontend-feature/SKILL.md: one encoder quotes the text of a QueryKit filter.
+const queryKitTextRules = [{
+  selector: "Literal[value=/@=\\*/], TemplateElement[value.raw=/@=\\*/]",
+  message: 'Do not write a QueryKit contains filter by hand. A quote or a backslash in the text breaks it. Use containsText(field, text) from @/lib/querykit-text.',
+}]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -852,6 +858,7 @@ export const spaChecksPlugin = {
     'no-guard-disable': noGuardDisableRule,
     'variants': restrictedSyntax,
     'variant-imports': restrictedSyntax,
+    'querykit-text': restrictedSyntax,
   },
 }
 
@@ -972,6 +979,11 @@ export default tseslint.config(
   {
     files: ['src/routes/**/*.{ts,tsx}'],
     rules: { 'spa/search-params': ['error', ...searchParamRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/querykit-text.ts', 'src/components/filter-builder/**', 'src/**/*.test.{ts,tsx}'],
+    rules: { 'spa/querykit-text': ['error', ...queryKitTextRules] },
   },
   {
     files: ['src/components/ui/*-variants.ts'],

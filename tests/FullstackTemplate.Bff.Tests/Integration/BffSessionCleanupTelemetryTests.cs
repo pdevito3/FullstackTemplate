@@ -1,11 +1,14 @@
 namespace FullstackTemplate.Bff.Tests.Integration;
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using FullstackTemplate.Bff.Sessions;
 using FullstackTemplate.Bff.Tests.Fakes;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Npgsql;
+using OpenTelemetry;
 using OpenTelemetry.Trace;
 using Shouldly;
 
@@ -22,21 +25,20 @@ public sealed class BffSessionCleanupTelemetryTests
     public async Task a_run_with_no_row_to_delete_exports_no_span()
     {
         // Arrange
-        await using var app = Start();
+        var runSpans = new RunSpans();
+        // With no pool, each open is a physical connection, and Npgsql starts a span for it with no command filter
+        var connectionString = BffApp.Instance.Services.GetRequiredService<IConfiguration>().GetConnectionString(BffDbContext.DatabaseName);
+        await using var app = Start(
+            services => services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(runSpans)),
+            new Dictionary<string, string?> { [$"ConnectionStrings:{BffDbContext.DatabaseName}"] = $"{connectionString};Pooling=false" });
         var cleanup = CleanupAt(app, new TestClock(new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero)));
-        var before = Exported().Count;
 
         // Act
-        var deleted = await cleanup.CleanupAsync(CancellationToken.None);
+        var deleted = await RunSpans.RunAsync(() => cleanup.CleanupAsync(CancellationToken.None));
 
         // Assert
         deleted.ShouldBe(0);
-        Exported().Skip(before)
-            .Where(span => span.DisplayName == CleanupSpan || span.TagObjects.Any(tag => tag.Value is string text
-                && (text.Contains("bff_sessions.has_ended", StringComparison.Ordinal)
-                    || text.Contains("bff_used_logout_tokens.has_expired", StringComparison.Ordinal))))
-            .Select(span => span.DisplayName)
-            .ShouldBeEmpty();
+        runSpans.Started.Select(span => span.DisplayName).ShouldBeEmpty();
     }
 
     [Test]
@@ -78,8 +80,8 @@ public sealed class BffSessionCleanupTelemetryTests
         root.Status.ShouldBe(ActivityStatusCode.Error);
     }
 
-    private BffApp Start(Action<IServiceCollection>? services = null) =>
-        BffApp.StartAnotherInstance(services: collection =>
+    private BffApp Start(Action<IServiceCollection>? services = null, IReadOnlyDictionary<string, string?>? settings = null) =>
+        BffApp.StartAnotherInstance(settings, collection =>
         {
             collection.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(_exported));
             services?.Invoke(collection);
@@ -94,5 +96,28 @@ public sealed class BffSessionCleanupTelemetryTests
     {
         lock (_exported)
             return [.. _exported];
+    }
+
+    /// <summary>
+    /// The recorded spans that start in the async flow of <see cref="RunAsync"/>. The tracer listens to the whole
+    /// process, so this leaves out the spans of the tests that run at the same time.
+    /// </summary>
+    private sealed class RunSpans : BaseProcessor<Activity>
+    {
+        private static readonly AsyncLocal<bool> InRun = new();
+
+        public ConcurrentQueue<Activity> Started { get; } = new();
+
+        public static async Task<T> RunAsync<T>(Func<Task<T>> run)
+        {
+            InRun.Value = true;
+            return await run();
+        }
+
+        public override void OnStart(Activity data)
+        {
+            if (InRun.Value)
+                Started.Enqueue(data);
+        }
     }
 }

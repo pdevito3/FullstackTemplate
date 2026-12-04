@@ -26,6 +26,13 @@ The stack must be running. The `aspire-cli` skill tells how to start it. Run eac
 
 Resource names are the AppHost names, for example `server` and `bff`. Run `dotnet aspire otel logs --help` for the full flag list.
 
+Some work sends no telemetry on purpose, so a missing item is not a fault:
+
+- A response of the SPA from the BFF with a status under 400, such as a script, the `index.html` of a page, or the redirect of a page to the Vite dev server, has no span. Its request log is `Verbose`, below the minimum level.
+- A run of a hosted service on a timer that finds no work, such as a `bff.sessions.cleanup` run with no ended session, has no span and no log.
+- The MCP SDK logs from `Warning` only. Read the request log and the span of the tool call.
+- A log line has no `MachineName`, `ThreadId`, `Application`, or `Environment` property. Read the host, the service, and the environment in the resource attributes.
+
 The Aspire MCP tools give the same data: `list_structured_logs`, `list_traces`, `list_trace_structured_logs`, and `list_console_logs`.
 
 For a dashboard with no AppHost, such as the standalone `aspire-dashboard` container, add `--dashboard-url http://localhost:18888`.

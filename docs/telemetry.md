@@ -177,7 +177,9 @@ A measurement with no sampled span gets no exemplar. Examples are a measurement 
 
 Traces, metrics, and logs share the same resource attributes: `service.name`, `service.version`, `service.instance.id`, `deployment.environment`, and `host.name`.
 
-`service.version` is the informational version of the build (`Telemetry.ServiceVersion` in the server and in the BFF), not the assembly version, which is `1.0.0.0` in each build. A release build sets it with `-p:Version`, for example `dotnet publish -p:Version=1.4.2`. A build from a git checkout adds the commit after a `+`, such as `1.4.2+b4fcb402...`. The Dockerfiles copy no `.git` folder and set no version, so an image has `1.0.0` until its build passes `-p:Version`. Serilog exports logs with its own OTLP sink, not with the OpenTelemetry SDK. For this reason, `HostExtensions.ResourceAttributes` gives the one list to both. As a result, the dashboard shows one resource for all three signals. A log line thus has no `MachineName`, `ThreadId`, `Application`, or `Environment` property. The resource gives the host, the service, and the environment one time for all its lines.
+Serilog exports logs with its own OTLP sink, not with the OpenTelemetry SDK. For this reason, `HostExtensions.ResourceAttributes` gives the one list to both. As a result, the dashboard shows one resource for all three signals.
+
+`service.version` is the informational version of the build (`Telemetry.ServiceVersion` in the server and in the BFF), not the assembly version, which is `1.0.0.0` in each build. A release build sets it with `-p:Version`, for example `dotnet publish -p:Version=1.4.2`. A build from a git checkout adds the commit after a `+`, such as `1.4.2+b4fcb402...`. The Dockerfiles copy no `.git` folder and set no version, so an image has `1.0.0` until its build passes `-p:Version`.
 
 The values in `OTEL_SERVICE_NAME` and `OTEL_RESOURCE_ATTRIBUTES` win over the defaults in the code. Aspire sets `service.name` to the resource name (`server` or `bff`) and `service.instance.id` to the replica id. The dashboard finds the telemetry of a resource by these two values. Thus `dotnet aspire otel traces server` finds the traces of the server. With no such variables, as in a deployment that does not set them, `service.name` is the application name, for example `FullstackTemplate.Server`.
 
@@ -199,7 +201,7 @@ The behavior tags an exception type as `error.type`. A client error does not mar
 | `app.caller.agent_id` | `CallerAgentId` | The id of the registered agent |
 | `app.caller.tenant_id` | `CallerTenantId` | The tenant of the caller |
 
-The values are ids only. An MCP tool call can fail before its feature runs, so `McpCallTelemetry` also puts the caller tags on the span of the HTTP request of each tool call. The request log of `UseSerilogRequestLogging` runs outside the MediatR pipeline, so it does not have the caller properties. Use its trace id to find the feature slice span. The MCP SDK logs from `Warning` only. Its `Information` lines repeated the request log, and they were in the trace that the client sent in the `_meta` of the call, not in the trace of the request.
+The values are ids only. An MCP tool call can fail before its feature runs, so `McpCallTelemetry` also puts the caller tags on the span of the HTTP request of each tool call. The request log of `UseSerilogRequestLogging` runs outside the MediatR pipeline, so it does not have the caller properties. Use its trace id to find the feature slice span. The MCP SDK logs from `Warning` only (see [Log properties and levels](#log-properties-and-levels)). It logs in the trace that the client sends in the `_meta` of the call, not in the trace of the request.
 
 ## Domain event handler spans
 
@@ -301,6 +303,12 @@ Grpc.AspNetCore.Server logs each error status at `Information`, with the detail 
 ### Console output
 
 In Development, the console uses a `Serilog.Expressions` template. Each line shows the time, the level, `SourceContext`, `CallSite`, and the trace id. The message is on the next line. In other environments, the console writes `CompactJsonFormatter` JSON. `appsettings.json` gives the formatter as an object, so that `appsettings.Development.json` can replace its type.
+
+### Log properties and levels
+
+`HostExtensions.cs` in the server and `Extensions.cs` in the BFF enrich a log only with `FromLogContext`. A log has no `ThreadId`, `MachineName`, `Application`, or `Environment` property. These are the same on each line of an instance, and the resource attributes (`host.name`, `service.name`, `deployment.environment`) give them one time.
+
+`Serilog:MinimumLevel:Override` in `appsettings.json` keeps a category at `Warning` when its `Information` lines repeat the request log. In the server, `ModelContextProtocol` is such a category: the MCP SDK logs each call and its time, and the request log and the span of the call (`gen_ai.tool.name`) have the same facts.
 
 ### Request logs
 

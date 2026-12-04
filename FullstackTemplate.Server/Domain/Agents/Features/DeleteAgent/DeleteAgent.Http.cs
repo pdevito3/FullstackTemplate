@@ -14,7 +14,8 @@ public sealed class DeleteAgentEndpoint : IEndpoint
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
-        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
+        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
+        .ProducesValidationProblem(StatusCodes.Status409Conflict);
 
     /// <summary>
     /// Deletes an Agent. Its client can no longer act in the tenant from the next request.

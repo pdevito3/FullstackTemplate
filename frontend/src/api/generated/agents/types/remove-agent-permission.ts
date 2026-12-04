@@ -20,6 +20,8 @@ export type RemoveAgentPermissionStatus403 = ProblemDetails;
 
 export type RemoveAgentPermissionStatus404 = ProblemDetails;
 
+export type RemoveAgentPermissionStatus409 = ValidationProblemDetails;
+
 export type RemoveAgentPermissionStatus422 = ValidationProblemDetails;
 
 export type RemoveAgentPermissionOptions = {
@@ -34,6 +36,7 @@ export type RemoveAgentPermissionResponses = {
     "401": RemoveAgentPermissionStatus401;
     "403": RemoveAgentPermissionStatus403;
     "404": RemoveAgentPermissionStatus404;
+    "409": RemoveAgentPermissionStatus409;
     "422": RemoveAgentPermissionStatus422;
 };
 

@@ -20,8 +20,10 @@ export const removeAgentPermissionStatus403Schema = problemDetailsSchema
 
 export const removeAgentPermissionStatus404Schema = problemDetailsSchema
 
+export const removeAgentPermissionStatus409Schema = validationProblemDetailsSchema
+
 export const removeAgentPermissionStatus422Schema = validationProblemDetailsSchema
 
 export const removeAgentPermissionResponseSchema = removeAgentPermissionStatus200Schema
 
-export const removeAgentPermissionErrorSchema = z.union([removeAgentPermissionStatus401Schema, removeAgentPermissionStatus403Schema, removeAgentPermissionStatus404Schema, removeAgentPermissionStatus422Schema])
+export const removeAgentPermissionErrorSchema = z.union([removeAgentPermissionStatus401Schema, removeAgentPermissionStatus403Schema, removeAgentPermissionStatus404Schema, removeAgentPermissionStatus409Schema, removeAgentPermissionStatus422Schema])

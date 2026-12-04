@@ -18,6 +18,8 @@ export type DeleteAgentStatus403 = ProblemDetails;
 
 export type DeleteAgentStatus404 = ProblemDetails;
 
+export type DeleteAgentStatus409 = ValidationProblemDetails;
+
 export type DeleteAgentStatus422 = ValidationProblemDetails;
 
 export type DeleteAgentOptions = {
@@ -32,6 +34,7 @@ export type DeleteAgentResponses = {
     "401": DeleteAgentStatus401;
     "403": DeleteAgentStatus403;
     "404": DeleteAgentStatus404;
+    "409": DeleteAgentStatus409;
     "422": DeleteAgentStatus422;
 };
 

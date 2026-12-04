@@ -36,3 +36,4 @@ FSTBRN002 | Branches | Error | A chain of two or more ternaries tests one value.
 FSTNAM001 | Naming | Error | A type, method, or property name ends in Helper, Util, Utility, Info, Data, or Shape.
 FSTDI001 | Services | Error | App code news a type that a registration asks the container to build.
 FSTMCK001 | Tests | Error | Substitute.For or ForPartsOf of a concrete class or a DbContext.
+FSTTEL006 | Telemetry | Error | A span tag value or a log property reads a member marked [Sensitive] or a string of a DTO that is not an id.

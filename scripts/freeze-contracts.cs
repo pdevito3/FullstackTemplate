@@ -1,6 +1,7 @@
-// Writes the baseline of each released contract from the code: the job wire names and the MCP tool arguments. Run it
-// after you set FreezeContracts to true in Directory.Build.props, and commit the files that it writes. Run it again
-// only to accept a change that breaks a released contract. See docs/backend.md#freeze-the-released-contracts.
+// Writes the baseline of each released contract from the code: the job wire names, the audit action names, and the MCP
+// tool arguments. Run it after you set FreezeContracts to true in Directory.Build.props, and commit the files that it
+// writes. Run it again only to accept a change that breaks a released contract. See
+// docs/backend.md#freeze-the-released-contracts.
 //
 //   dotnet run scripts/freeze-contracts.cs
 

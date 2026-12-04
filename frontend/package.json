@@ -9,6 +9,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "preinstall": "node -e \"process.env.npm_config_user_agent?.startsWith('pnpm/') || (console.error('frontend/ uses pnpm. Run pnpm install, not npm or yarn.'), process.exit(1))\"",
     "dev": "vite",
     "build": "vite build && tsc -b",
     "lint": "eslint . --max-warnings=0",

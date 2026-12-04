@@ -29,7 +29,7 @@ Resource names are the AppHost names, for example `server` and `bff`. Run `dotne
 Some work sends no telemetry on purpose, so a missing item is not a fault:
 
 - A response of the SPA from the BFF with a status under 400, such as a script, the `index.html` of a page, or the redirect of a page to the Vite dev server, has no span. Its request log is `Verbose`, below the minimum level.
-- A run of a hosted service on a timer that finds no work, such as a `bff.sessions.cleanup` run with no ended session, has no span and no log.
+- A run of a hosted service on a timer that finds no work, such as a `bff.sessions.cleanup` run with no ended session or a `dpop.replay_cache.cleanup` run with no expired proof, has no span and no log.
 - The MCP SDK logs from `Warning` only. Read the request log and the span of the tool call.
 - A log line has no `MachineName`, `ThreadId`, `Application`, or `Environment` property. Read the host, the service, and the environment in the resource attributes.
 

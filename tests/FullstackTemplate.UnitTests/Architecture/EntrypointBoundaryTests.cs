@@ -174,7 +174,6 @@ public class EntrypointBoundaryTests
         ]);
     }
 
-    // The clean GetThing feature in its folder breaks no rule, and the fixtures outside a feature folder break the place rule
     private static bool InTheThingsFixtures(string problem)
         => problem.StartsWith("FullstackTemplate.ArchitectureFixtures.Domain.Things.", StringComparison.Ordinal);
 
@@ -199,6 +198,7 @@ public class EntrypointBoundaryTests
         Fixtures.Value.ToolFaults().Where(InTheThingsFixtures).ShouldBe(
         [
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: add [Description] to the parameter filter",
+            "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: add [Description] to the parameter ids",
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: add [Description] to the tool",
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: return one object, such as McpPage<TDto>, not a list",
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.ShapelessThingTool.Handle: set UseStructuredContent = true on [McpServerTool]",

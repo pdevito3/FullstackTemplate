@@ -30,8 +30,8 @@ public sealed class ThingRoutes : IEndpoint
 public static class ShapelessThingTool
 {
     [McpServerTool(Name = "list_things")]
-    public static List<ThingDto> Handle(string filter, CancellationToken cancellationToken)
-        => [new ThingDto { Id = filter }];
+    public static List<ThingDto> Handle(string filter, IReadOnlyList<string> ids, CancellationToken cancellationToken)
+        => [new ThingDto { Id = filter }, .. ids.Select(id => new ThingDto { Id = id })];
 }
 
 // Rule 6: the name does not end in Tool

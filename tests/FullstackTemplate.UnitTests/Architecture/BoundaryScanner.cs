@@ -63,8 +63,7 @@ public sealed partial class BoundaryScanner(
     // Cecil reads the method bodies on demand, so the module stays open. It reads from memory, so no file stays open.
     private readonly ModuleDefinition _module = ModuleDefinition.ReadModule(new MemoryStream(File.ReadAllBytes(assembly.Location)));
 
-    // The same module with the PDB, for the source file of a type
-    private readonly Lazy<ModuleDefinition> _symbols = new(() => ModuleDefinition.ReadModule(
+    private readonly Lazy<ModuleDefinition> _moduleWithPdb = new(() => ModuleDefinition.ReadModule(
         new MemoryStream(File.ReadAllBytes(assembly.Location)),
         new ReaderParameters
         {
@@ -178,7 +177,7 @@ public sealed partial class BoundaryScanner(
                     found.Add($"{name}: set UseStructuredContent = true on [McpServerTool]");
                 if (!tool.IsDefined(typeof(DescriptionAttribute)))
                     found.Add($"{name}: add [Description] to the tool");
-                foreach (var parameter in tool.GetParameters().Where(p => !IsToolService(p.ParameterType) && !p.IsDefined(typeof(DescriptionAttribute))))
+                foreach (var parameter in tool.GetParameters().Where(p => !IsBoundBySdk(p.ParameterType) && !p.IsDefined(typeof(DescriptionAttribute))))
                     found.Add($"{name}: add [Description] to the parameter {parameter.Name}");
                 if (IsList(ResultOf(tool.ReturnType)))
                     found.Add($"{name}: return one object, such as McpPage<TDto>, not a list");
@@ -228,8 +227,6 @@ public sealed partial class BoundaryScanner(
             .Where(t => t.DeclaringType is null && IsAdapter(t))
             .Select(t => (t, _assembly.GetType(t.FullName)!));
 
-    // The adapter [Feature]{suffix} sits in Features/[Feature]/[Feature]{fileSuffix}, next to the static class [Feature]
-    // of its namespace in [Feature].cs
     private IEnumerable<string> AdapterPlaceProblems(TypeDefinition definition, Type type, string suffix, string fileSuffix)
     {
         if (!type.IsPublic)
@@ -252,14 +249,14 @@ public sealed partial class BoundaryScanner(
             yield return $"{type.FullName}: put the static class {feature} with its request and handler in Features/{feature}/{feature}.cs, in the namespace {type.Namespace}";
     }
 
-    // The document of the first sequence point of a method of the type or of a nested type, such as the handler of a
-    // feature class
-    private string? SourceFileOf(TypeDefinition type)
-    {
-        var symbols = _symbols.Value;
-        var withSymbols = symbols.GetType(type.FullName);
-        return withSymbols is null ? null : DocumentOf(withSymbols)?.Replace('\\', '/');
-    }
+    private string? SourceFileOf(TypeDefinition type) => SourceFileOf(type.FullName);
+
+    /// <summary>
+    /// The source file of a top-level type: the document of the first sequence point of a method of the type or of a
+    /// nested type, such as the handler of a feature class. Null for a type with no method body.
+    /// </summary>
+    public string? SourceFileOf(string fullName)
+        => _moduleWithPdb.Value.GetType(fullName) is { } type ? DocumentOf(type)?.Replace('\\', '/') : null;
 
     private static string? DocumentOf(TypeDefinition type)
         => type.Methods
@@ -267,11 +264,11 @@ public sealed partial class BoundaryScanner(
                .FirstOrDefault(url => url is not null)
            ?? type.NestedTypes.Select(DocumentOf).FirstOrDefault(url => url is not null);
 
-    // A parameter that the SDK binds from the services or the request, not from the arguments of the client
-    private static bool IsToolService(Type type)
-        => type.IsInterface
-           || type == typeof(CancellationToken)
-           || type.Namespace?.StartsWith("ModelContextProtocol", StringComparison.Ordinal) == true;
+    // An adapter sends a MediatR request, so it takes no other service
+    private static bool IsBoundBySdk(Type type)
+        => type == typeof(CancellationToken)
+           || type == typeof(IServiceProvider)
+           || type.Namespace is { } ns && (ns == "MediatR" || ns.StartsWith("ModelContextProtocol", StringComparison.Ordinal));
 
     private static Type ResultOf(Type type)
         => type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(Task<>) || type.GetGenericTypeDefinition() == typeof(ValueTask<>))

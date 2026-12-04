@@ -1,5 +1,6 @@
 namespace FullstackTemplate.Server.Databases;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Auditing;
 using Domain;
@@ -27,6 +28,8 @@ internal sealed class TenantOwnedRows
 
     private readonly IReadOnlyList<OwnedType> _ownedTypes;
 
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "Startup scan. It runs one time for each EF model, and the model keeps the loaders.")]
     private TenantOwnedRows(IModel model)
         => _ownedTypes = [.. InLoadOrder(model).Select(e => new OwnedType(
             $"tenants.delete.load_{e.GetTableName() ?? e.ClrType.Name}",

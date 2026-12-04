@@ -38,7 +38,8 @@ public static class McpResourceMetadata
     public static void MapMcpResourceMetadata(this IEndpointRouteBuilder endpoints)
     {
         var json = JsonSerializer.Serialize(
-            endpoints.ServiceProvider.GetRequiredService<ProtectedResourceMetadata>(), McpJsonUtilities.DefaultOptions);
+            endpoints.ServiceProvider.GetRequiredService<ProtectedResourceMetadata>(),
+            McpJsonUtilities.DefaultOptions.GetTypeInfo(typeof(ProtectedResourceMetadata)));
         endpoints.MapGet(Path, () => Results.Text(json, "application/json")).AllowAnonymous().ExcludeFromDescription();
     }
 

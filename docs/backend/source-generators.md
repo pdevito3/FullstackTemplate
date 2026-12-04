@@ -36,14 +36,11 @@ Reflection is allowed in these kinds of code only:
 | A test or an architecture check | It does not run in the app | `tests/FullstackTemplate.UnitTests/Architecture/BoundaryScanner.cs` reads the IL with Mono.Cecil. `tests/FullstackTemplate.FunctionalTests/FunctionalTests/Access/EndpointAccessSweepTests.cs` finds each MCP tool method and gRPC service of the Server, and the handler type of each HTTP endpoint |
 | A startup scan | It runs one time | Scrutor in `Resources/Extensions/ServiceRegistrationExtension.cs` and `Databases/DomainEventRegistration.cs`. `RegisterServicesFromAssembly` of MediatR in `Resources/Extensions/WebAppServiceConfiguration.cs`. `WithToolsFromAssembly` of MCP in `Resources/Entrypoints/EntrypointRegistration.cs`. `ApplyConfigurationsFromAssembly` in `Databases/AppDbContext.cs`. `Resources/Entrypoints/Http/EndpointDiscovery.cs`. `Databases/Auditing/AuditModel.cs`, `AuditVocabulary.cs`, and `AuditSensitivity.cs`, `Databases/TenantOwnedRows.cs`, and `Domain/ObjectDeletes/NamedStorageKeys.cs`, which run one time for the EF model |
 | An OpenAPI transformer | It runs when the document is made, not for each API request | `Resources/Entrypoints/Http/OpenApi/FixedNamesTransformer.cs` reads `[NamesOf]`. `SchemaLimitsTransformer.cs` reads the field that `Resources/SchemaMaxLengthAttribute.cs`, `SchemaMinimumAttribute.cs`, and `SchemaMaximumAttribute.cs` name |
-| A per-type cache | It reads each type one time, then keeps the result | `RequestRules` in `Resources/RequestValidationBehavior.cs`. The runner of each event type in `Databases/DomainEventDispatcher.cs`. Its `HasHandlers` has no cache, and only the bulk insert calls it. `IdPrefix<TEntity>` in `Databases/QueryableExtensions.cs` |
+| A per-type cache | It reads each type one time, then keeps the result | `RequestRules` in `Resources/RequestValidationBehavior.cs`. The runner and the handler type of each event type in `Databases/DomainEventDispatcher.cs`. `IdPrefix<TEntity>` in `Databases/QueryableExtensions.cs`. The name of each action type in `Domain/AuditEntries/AuditAction.cs`. The JSON metadata of each action type in `Databases/Auditing/AuditValues.cs` |
 
 The paths in the table are in `FullstackTemplate.Server/`, except the tests.
 
-Two sites of today fit no kind. They read a type each time that they run, with no cache:
-
-- `AuditAction.NameOf` in `Domain/AuditEntries/AuditAction.cs` reads `[AuditActionName]` on each save that records an action.
-- `WrongTypeArguments` in `Resources/Entrypoints/Mcp/McpDomainErrors.cs` reads the parameters of a tool method. It runs only after a tool call fails.
+One site of today fits no kind. `WrongTypeArguments` in `Resources/Entrypoints/Mcp/McpDomainErrors.cs` reads the parameters of a tool method each time that it runs, with no cache. It runs only after a tool call fails.
 
 If a site calls a banned API, suppress RS0030 on the method. Start the justification with the kind, for example `Justification = "Per-type cache. ..."`. Then add the file to the list of `BannedApiSuppressionTests`. If new reflection calls an API that is not banned, put a comment above it. The comment names the kind.
 
@@ -62,11 +59,13 @@ If a site calls a banned API, suppress RS0030 on the method. Start the justifica
 - `Activator.CreateInstance(Type)`, `Activator.CreateInstance(Type, object[])`, `Activator.CreateInstance(Type, bool)`, and `Activator.CreateInstance<T>()`.
 - `Type.GetProperties()` and `Type.GetProperties(BindingFlags)`.
 - The calls that read, write, or run a member through reflection: each overload of `MethodBase.Invoke`, `ConstructorInfo.Invoke`, `PropertyInfo.GetValue`, `PropertyInfo.SetValue`, `FieldInfo.GetValue`, `FieldInfo.SetValue`, and `Type.InvokeMember`.
+- The calls that read an attribute, a field, or a closed generic at run time: each overload of `GetCustomAttribute` and `GetCustomAttributes` that reads a type, a member, or a parameter, `Type.GetField`, `Type.MakeGenericType`, and `MethodInfo.MakeGenericMethod`.
+- Each `JsonSerializer` overload with no `JsonTypeInfo`.
 - The HTTP JSON helpers that serialize by reflection: each overload with no `JsonTypeInfo` or context of `JsonContent.Create`, the `HttpClient` JSON calls (`PostAsJsonAsync`, `GetFromJsonAsync`, and the others), `ReadFromJsonAsync`, `WriteAsJsonAsync`, `Results.Json`, and `TypedResults.Json`.
 
 `FullstackTemplate.Bff/BannedSymbols.txt` bans the same HTTP JSON helpers in the BFF.
 
-The build does not ban `GetCustomAttribute`, `MakeGenericType`, `MakeGenericMethod`, `GetField`, or the `JsonSerializer` overloads with no `JsonTypeInfo`. The `source-generators` skill and the review catch these.
+`BannedApiSuppressionTests` refuses a suppression of a reflection or `JsonSerializer` ban whose justification does not start with its kind, and a `#pragma` for RS0030.
 
 ## JSON
 
@@ -75,11 +74,11 @@ The build does not ban `GetCustomAttribute`, `MakeGenericType`, `MakeGenericMeth
 These calls still use the reflection fallback:
 
 - The bodies of the minimal API endpoints. The endpoint DTOs are not in a context.
-- `AuditValues.WriteAction`. The app and the tests declare the action types, so the Server cannot list them.
-- `McpDomainErrors.Converts`. It reads the parameter type of a tool at run time, and it runs only after a tool call fails.
+- `AuditValues.WriteAction`. The app and the tests declare the action types, so the Server cannot list them. It suppresses RS0030 as a per-type cache.
+- `McpDomainErrors.Converts`. It takes the `JsonTypeInfo` of a tool parameter type from `McpJsonUtilities.DefaultOptions`, the options that bind the arguments of a tool. These options use reflection for a type that the MCP SDK does not list.
 - `FullstackTemplate.Bff/User/UserEndpoint.cs`.
 
-Keep the fallback until the template aims at native AOT. At that time, add the DTOs to a context, and remove the fallback. Then ban the `JsonSerializer.Serialize` and `JsonSerializer.Deserialize` overloads that take no `JsonTypeInfo`.
+Keep the fallback until the template aims at native AOT. At that time, add the DTOs to a context, and remove the fallback.
 
 ## Logging
 

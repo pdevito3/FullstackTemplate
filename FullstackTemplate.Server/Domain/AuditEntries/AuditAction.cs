@@ -1,5 +1,7 @@
 namespace FullstackTemplate.Server.Domain.AuditEntries;
 
+using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json.Serialization;
 
@@ -11,8 +13,14 @@ using System.Text.Json.Serialization;
 /// </summary>
 public abstract record AuditAction([property: JsonIgnore] AuditSubject Subject)
 {
+    private static readonly ConcurrentDictionary<Type, string> NamesByType = new();
+
     /// <exception cref="InvalidOperationException">The type has no <see cref="AuditActionNameAttribute"/>.</exception>
-    internal static string NameOf(Type actionType)
+    internal static string NameOf(Type actionType) => NamesByType.GetOrAdd(actionType, ReadName);
+
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "Per-type cache. NameOf reads the attribute of each action type one time, then keeps the name.")]
+    private static string ReadName(Type actionType)
         => actionType.GetCustomAttribute<AuditActionNameAttribute>(inherit: false)?.Name
            ?? throw new InvalidOperationException(
                $"{actionType.Name} has no [AuditActionName]. Give each audit action the name that its entries store.");

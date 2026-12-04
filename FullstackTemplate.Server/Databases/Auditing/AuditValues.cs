@@ -23,6 +23,8 @@ internal static class AuditValues
     private static readonly JsonSerializerOptions ActionOptions = new() { Converters = { new JsonStringEnumConverter() } };
 
     /// <summary>Each property of the action except its subject, by its C# name.</summary>
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "Per-type cache. ActionOptions keeps the JSON metadata of each action type. The app and the tests declare the action types, so no context of the Server can list them.")]
     public static string WriteAction(AuditAction action)
         => JsonSerializer.Serialize(action, action.GetType(), ActionOptions);
 

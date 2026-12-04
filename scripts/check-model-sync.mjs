@@ -23,11 +23,7 @@ const models = [
 
 // Commits that changed covered code after the sync commit, and that no one has checked against the model yet.
 // Remove an entry when you check the model. Do not add an entry to make CI pass: check the model.
-const notYetChecked = {
-  'object-storage-lifecycle': {
-    '1676726b': 'BackWave went from 1.7.0 to 1.9.0; the steps Claim, LeaseExpires, and Fail were not checked again',
-  },
-}
+const notYetChecked = {}
 
 const codeRoots = ['FullstackTemplate.Server', 'FullstackTemplate.Bff']
 const sha = /^[0-9a-f]{7,40}$/
@@ -112,7 +108,7 @@ function readCoverage(model, problems) {
   const skill = `.agents/skills/${model.name}/SKILL.md`
   const lines = sectionText(skill, model)
   const text = lines.join('\n')
-  const syncCommit = text.match(/[Ss]ync commit(?: is|:) `([0-9a-f]{7,40})`/)?.[1]
+  const syncCommit = text.match(syncPattern)?.[1]
   if (!syncCommit) throw new Error(`${skill} names no sync commit. Write "Sync commit: \`<sha>\`" in its coverage record.`)
 
   const paths = new Set()
@@ -163,6 +159,18 @@ function touches(from, to, paths) {
   return git('diff', '--name-only', from, to, '--', ...paths).trim() !== ''
 }
 
+const syncPattern = /[Ss]ync commit(?: is|:) `([0-9a-f]{7,40})`/
+
+function syncCommitAt(ref, skill) {
+  if (!gitOk('cat-file', '-e', `${ref}:${skill}`)) return undefined
+  return git('show', `${ref}:${skill}`).match(syncPattern)?.[1]
+}
+
+// A change syncs the model when it changes the model or moves the sync commit. A change to the prose of the skill does not.
+function syncs(from, to, folder, skill) {
+  return touches(from, to, [`${folder}/model`]) || syncCommitAt(from, skill) !== syncCommitAt(to, skill)
+}
+
 function checkSync(model, coverage, base, problems) {
   const { skill, syncCommit, paths, folder } = coverage
   if (!gitOk('merge-base', '--is-ancestor', syncCommit, 'HEAD')) {
@@ -179,12 +187,12 @@ function checkSync(model, coverage, base, problems) {
 
   const allowed = Object.entries(notYetChecked[model.name] ?? {})
   for (const [from, to] of changes) {
-    if (!touches(from, to, paths) || touches(from, to, [folder])) continue
+    if (!touches(from, to, paths) || syncs(from, to, folder, skill)) continue
     const commit = git('rev-parse', to).trim()
     if (allowed.some(([prefix]) => commit.startsWith(prefix))) continue
     const what = to === 'HEAD' ? `This branch (${from.slice(0, 8)}..HEAD)` : `${git('log', '-1', '--format=%h %s', to).trim()}`
     problems.push(
-      `${what} changes code that the ${model.name} model covers, and does not change ${folder}. ` +
+      `${what} changes code that the ${model.name} model covers, and does not change ${folder}/model or move its sync commit. ` +
         `Check the model against the new code: update the action and the coverage record that name the changed code, ` +
         `run its check.sh, and move the sync commit in ${skill}. Changed covered files: ` +
         git('diff', '--name-only', from, to, '--', ...paths).trim().split('\n').join(', '),

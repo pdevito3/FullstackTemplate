@@ -28,6 +28,7 @@ public class EntrypointBoundaryTests
     /// </summary>
     private static readonly string[] ServerAllowedTransportTypes = [];
 
+    /// <summary>The handlers that load before their permission check, each with the reason.</summary>
     private static readonly Lazy<BoundaryScanner> Server = new(() => new BoundaryScanner(
         typeof(FullstackTemplate.Server.Resources.PagedList).Assembly,
         "FullstackTemplate.Server",
@@ -97,6 +98,15 @@ public class EntrypointBoundaryTests
         Server.Value.RouteIdsWithAConstraint().ShouldBeEmpty(
             "Remove the constraint from the ID in the route, such as {id:int}. The handler gives the 404 with its " +
             "problem details, and a validator checks the shape.");
+    }
+
+    [Test]
+    public void handlers_check_the_permission_before_the_first_query()
+    {
+        // Act & Assert
+        Server.Value.HandlersThatQueryBeforeTheCheck().ShouldBeEmpty(
+            "A caller without the permission must get a 403 for any ID, not a 404 that tells it the row does not exist. " +
+            "Move the Require call of Caller or IPermissionGuard above the first read of a DbSet in Handle.");
     }
 
     [Test]
@@ -213,6 +223,17 @@ public class EntrypointBoundaryTests
     {
         // Act & Assert
         Fixtures.Value.RouteIdsWithAConstraint().ShouldBe(["/things/{id:int}/loose", "/things/{id}/parts/{partId:guid}"]);
+    }
+
+    [Test]
+    public void rule_8_finds_a_handler_that_queries_before_the_check()
+    {
+        // Act & Assert
+        Fixtures.Value.HandlersThatQueryBeforeTheCheck().ShouldBe(
+        [
+            "FullstackTemplate.ArchitectureFixtures.Core.Handlers.LoadBeforeTheCheck",
+            "FullstackTemplate.ArchitectureFixtures.Core.Handlers.SetBeforeAGuardMethod",
+        ]);
     }
 
     [Test]

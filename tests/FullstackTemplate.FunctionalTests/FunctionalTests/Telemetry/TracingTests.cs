@@ -133,6 +133,7 @@ public class TracingTests : TestBase
         query.GetTagItem("code.function").ShouldBe("Handle");
         (query.GetTagItem("code.file.path") as string).ShouldNotBeNull().ShouldEndWith("GetTenant.cs");
         query.GetTagItem("code.line.number").ShouldNotBeNull();
+        query.GetTagItem("app.db.call_site").ShouldBeNull();
     }
 
     [Test]

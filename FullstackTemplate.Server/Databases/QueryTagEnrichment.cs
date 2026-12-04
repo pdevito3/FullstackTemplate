@@ -35,9 +35,6 @@ internal static class QueryTagEnrichment
 
         if (metadata.LineNumber is not null)
             activity.SetTag("code.line.number", metadata.LineNumber);
-
-        if (metadata is { FilePath: not null, LineNumber: not null })
-            activity.SetTag("app.db.call_site", $"{metadata.FilePath}:{metadata.LineNumber}");
     }
 
     /// <summary>

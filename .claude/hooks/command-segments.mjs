@@ -1,0 +1,12 @@
+// Splits a Bash command into the segments that each run one command. A guard against a habit, not a security
+// boundary: it drops heredoc bodies, quoted text, and comments, so `sh -c '...'` and `$(...)` in double quotes go through.
+const heredocBody = /<<-?\s*\\?(['"]?)([\w.-]+)\1(.*)\n[\s\S]*?\n[ \t]*\2[ \t]*$/gm
+const escapeQuoteOrComment = /\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|(?<!\S)#.*/g
+const commandBoundary = /[;&|()`\n]|\s-exec(?:dir)?\s/
+
+export function commandSegments(command) {
+  return command
+    .replace(heredocBody, '$3')
+    .replace(escapeQuoteOrComment, (text) => (text === '\\\n' ? ' ' : '""'))
+    .split(commandBoundary)
+}

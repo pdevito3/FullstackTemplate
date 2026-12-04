@@ -1,4 +1,6 @@
+using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace FullstackTemplate.Bff.Management;
 
@@ -25,6 +27,20 @@ public static class ManagementProblem
         };
 
         context.Response.StatusCode = StatusCodes.Status400BadRequest;
-        return context.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, ContentType, context.RequestAborted);
+        return context.Response.WriteAsJsonAsync(problem, ManagementProblemJson.Relaxed.HttpValidationProblemDetails, ContentType, context.RequestAborted);
     }
+}
+
+/// <summary>
+/// The JSON metadata of the refusal body. <see cref="Relaxed"/> uses the encoder of the ASP.NET Core HTTP JSON
+/// options, so the body stays the same as a write with those options.
+/// </summary>
+[JsonSerializable(typeof(HttpValidationProblemDetails))]
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+internal sealed partial class ManagementProblemJson : JsonSerializerContext
+{
+    public static ManagementProblemJson Relaxed { get; } = new(new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    });
 }

@@ -114,6 +114,13 @@ public sealed class DPoPTestHost : IAsyncDisposable
             return await new DPoPReplayCache(scope.ServiceProvider.GetRequiredService<MediatR.ISender>())
                 .DeleteExpiredAsync(now, batchSize, cancellationToken);
         }
+
+        public async Task<bool> HasExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            await using var scope = TestFixture.BaseScopeFactory.CreateAsyncScope();
+            return await new DPoPReplayCache(scope.ServiceProvider.GetRequiredService<MediatR.ISender>())
+                .HasExpiredAsync(now, cancellationToken);
+        }
     }
 }
 

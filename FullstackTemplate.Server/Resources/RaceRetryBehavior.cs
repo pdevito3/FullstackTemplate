@@ -10,10 +10,15 @@ using MediatR;
 /// The lost save rolled back, so the handler runs again in the same DI scope after
 /// <see cref="AppDbContext.DiscardLostRace"/>. The caller, the validation, and the request span stay those of the
 /// first run. After <see cref="MaxRuns"/> lost runs, it throws a <see cref="ConcurrentChangeException"/>.
+/// <para>
+/// The class has no constraint on <typeparamref name="TRequest"/>. With a constraint, the DI container tries the type
+/// for each request type and catches an <see cref="ArgumentException"/> and a <see cref="TypeLoadException"/> for each
+/// one that does not fit, so <c>dotnet.exceptions</c> counts them.
+/// </para>
 /// </summary>
 public sealed class RaceRetryBehavior<TRequest, TResponse>(AppDbContext dbContext, TimeProvider timeProvider)
     : IPipelineBehavior<TRequest, TResponse>
-    where TRequest : IRunsAgainWhenRaced
+    where TRequest : notnull
 {
     internal const int MaxRuns = 20;
     internal const int MaxWaitMs = 250;
@@ -22,6 +27,9 @@ public sealed class RaceRetryBehavior<TRequest, TResponse>(AppDbContext dbContex
     public async Task<TResponse> Handle(
         TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
+        if (request is not IRunsAgainWhenRaced)
+            return await next(cancellationToken);
+
         for (var run = 1; ; run++)
         {
             try

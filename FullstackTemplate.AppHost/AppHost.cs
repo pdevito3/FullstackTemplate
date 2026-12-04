@@ -20,10 +20,7 @@ try
 
     builder.Services.AddSerilog((_, lc) => lc
         .ReadFrom.Configuration(builder.Configuration)
-        .Enrich.FromLogContext()
-        .Enrich.WithMachineName()
-        .Enrich.WithThreadId()
-        .Enrich.WithProperty("Application", "FullstackTemplate.AppHost"));
+        .Enrich.FromLogContext());
 
     // A normal run uses the fixed ports of the port table in README.md. `aspire run --isolated` gives each proxied
     // endpoint a random port and skips the data volumes, so that worktrees can run the full stack at the same time.

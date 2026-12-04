@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.Net.Http.Headers;
+using OpenTelemetry;
 using Serilog;
 using ILogger = Serilog.ILogger;
 
@@ -253,18 +254,25 @@ public sealed class DPoPReplayCacheCleanupService(
     }
 
     /// <summary>
-    /// Deletes all the rows that expired, and returns their number.
+    /// Deletes all the rows that expired, and returns their number. A run with no row to delete sends no span. A run
+    /// that deletes rows or fails is one <c>dpop.replay_cache.cleanup</c> trace.
     /// </summary>
     public async Task<int> CleanupAsync(CancellationToken cancellationToken)
     {
-        // The cleanup has no request, so it starts its own trace.
-        using var trace = Telemetry.TraceRoot([], "dpop.replay_cache.cleanup");
+        ActivityScope? trace = null;
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var cache = scope.ServiceProvider.GetRequiredService<IDPoPReplayCache>();
             var now = timeProvider.GetUtcNow();
 
+            using (SuppressInstrumentationScope.Begin())
+            {
+                if (!await cache.HasExpiredAsync(now, cancellationToken))
+                    return 0;
+            }
+
+            trace = Telemetry.TraceRoot([], "dpop.replay_cache.cleanup");
             var total = 0;
             int deleted;
             do
@@ -278,10 +286,15 @@ public sealed class DPoPReplayCacheCleanupService(
                 Logger.Here().Information("Deleted {Count} expired proofs from the DPoP replay cache", total);
             return total;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
+            trace ??= Telemetry.TraceRoot([], "dpop.replay_cache.cleanup");
             Telemetry.RecordError(trace.Activity, ex);
             throw;
+        }
+        finally
+        {
+            trace?.Dispose();
         }
     }
 }

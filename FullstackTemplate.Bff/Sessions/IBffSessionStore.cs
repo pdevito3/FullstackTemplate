@@ -56,6 +56,12 @@ public interface IBffSessionStore
     /// returns the number of rows that it deleted.
     /// </summary>
     Task<int> DeleteEndedAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// True when a row ended at or before <paramref name="now"/>, so that <see cref="DeleteEndedAsync"/> has a row
+    /// to delete.
+    /// </summary>
+    Task<bool> HasEndedAsync(DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>

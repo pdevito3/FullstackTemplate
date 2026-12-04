@@ -180,6 +180,63 @@ public class RequestTracingBehaviorTests : IDisposable
             .ShouldHaveSingleItem().Tags["error.type"].ShouldBe(typeof(MeteredServerFailure).FullName);
     }
 
+    [Test]
+    public async Task request_that_the_caller_left_is_tagged_but_not_marked_failed_or_counted()
+    {
+        // Arrange
+        using var test = _testSource.StartActivity("test").ShouldNotBeNull();
+        var behavior = new RequestTracingBehavior<MeteredFeature.Query, string>();
+        using var left = new CancellationTokenSource();
+        await left.CancelAsync();
+
+        // Act
+        await ShouldThrowCallerLeftAsync(() => behavior.Handle(
+            new MeteredFeature.Query(),
+            _ => throw new MeteredCallerLeft(left.Token),
+            left.Token));
+
+        // Assert
+        var span = SingleSpan(test, "MeteredFeature.Query");
+        span.GetTagItem("error.type").ShouldBe(typeof(MeteredCallerLeft).FullName);
+        span.Status.ShouldBe(ActivityStatusCode.Unset);
+        Measurements("app.errors", "exception.type", nameof(MeteredCallerLeft)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task cancel_that_the_caller_did_not_ask_for_marks_the_span_failed_and_is_counted()
+    {
+        // Arrange
+        using var test = _testSource.StartActivity("test").ShouldNotBeNull();
+        var behavior = new RequestTracingBehavior<MeteredFeature.Query, string>();
+        using var inner = new CancellationTokenSource();
+        await inner.CancelAsync();
+
+        // Act
+        await ShouldThrowCallerLeftAsync(() => behavior.Handle(
+            new MeteredFeature.Query(),
+            _ => throw new MeteredCallerLeft(inner.Token),
+            CancellationToken.None));
+
+        // Assert
+        SingleSpan(test, "MeteredFeature.Query").Status.ShouldBe(ActivityStatusCode.Error);
+        Measurements("app.errors", "exception.type", nameof(MeteredCallerLeft)).ShouldHaveSingleItem();
+    }
+
+    // Shouldly sees a canceled task, not the exception, so the test awaits the task itself.
+    private static async Task ShouldThrowCallerLeftAsync(Func<Task> act)
+    {
+        try
+        {
+            await act();
+        }
+        catch (MeteredCallerLeft)
+        {
+            return;
+        }
+
+        throw new ShouldAssertException($"The request did not throw {nameof(MeteredCallerLeft)}.");
+    }
+
     // The listener is process-wide and test classes run in parallel, so match on the test's own trace.
     private Activity SingleSpan(Activity test, string name)
     {
@@ -214,4 +271,6 @@ public class RequestTracingBehaviorTests : IDisposable
     private sealed class MeteredClientFailure() : ValidationException("Please provide a value.");
 
     private sealed class MeteredServerFailure() : Exception("boom");
+
+    private sealed class MeteredCallerLeft(CancellationToken token) : OperationCanceledException(token);
 }

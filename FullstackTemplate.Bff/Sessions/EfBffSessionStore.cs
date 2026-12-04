@@ -98,6 +98,11 @@ public sealed class EfBffSessionStore(BffDbContext dbContext, LogoutTokenReplayC
         return deleted;
     }
 
+    public Task<bool> HasEndedAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        dbContext.Sessions.AsNoTracking()
+            .TagWith("bff_sessions.has_ended")
+            .AnyAsync(s => s.Expires <= now || s.AbsoluteExpires <= now, cancellationToken);
+
     private Task<int> DeleteBatchAsync(IQueryable<BffSession> ended, string tag, int batchSize, CancellationToken cancellationToken)
     {
         var batch = ended.Take(batchSize).Select(s => s.Key);

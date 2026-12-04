@@ -366,6 +366,9 @@ public class BffTicketStoreTests
         public Task<int> DeleteEndedAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken) =>
             inner.DeleteEndedAsync(now, batchSize, cancellationToken);
 
+        public Task<bool> HasEndedAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.HasEndedAsync(now, cancellationToken);
+
         private async Task ContendAsync(string key, CancellationToken cancellationToken)
         {
             Writes++;

@@ -1,6 +1,5 @@
 namespace FullstackTemplate.Server.Resources.Extensions;
 
-using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
@@ -113,9 +112,6 @@ public static class HostExtensions
             lc.ReadFrom.Configuration(builder.Configuration)
                 .ReadFrom.Services(services)
                 .Enrich.FromLogContext()
-                .Enrich.WithMachineName()
-                .Enrich.WithThreadId()
-                .Enrich.WithProperty("Application", builder.Environment.ApplicationName)
                 .Enrich.With<GrpcStatusDetailRedaction>();
 
             if (!string.IsNullOrWhiteSpace(otlpEndpoint))
@@ -146,7 +142,7 @@ public static class HostExtensions
         Dictionary<string, object> attributes = new()
         {
             ["service.name"] = builder.Environment.ApplicationName,
-            ["service.version"] = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "1.0.0",
+            ["service.version"] = Telemetry.ServiceVersion,
             ["service.instance.id"] = Environment.MachineName,
             ["deployment.environment"] = builder.Environment.EnvironmentName,
             ["host.name"] = Environment.MachineName,

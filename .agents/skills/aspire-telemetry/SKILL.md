@@ -26,6 +26,13 @@ The stack must be running. The `aspire-cli` skill tells how to start it. Run eac
 
 Resource names are the AppHost names, for example `server` and `bff`. Run `dotnet aspire otel logs --help` for the full flag list.
 
+Some work sends no telemetry on purpose, so a missing item is not a fault:
+
+- A file of the built SPA that the BFF serves, such as a script or a style, has no span. When its status is under 400, its request log is `Verbose`, below the minimum level. A page load (the `index.html` of a page, or the redirect of a page to the Vite dev server) keeps its log and its span.
+- A run of a hosted service on a timer that finds no work, such as a `bff.sessions.cleanup` run with no ended session or a `dpop.replay_cache.cleanup` run with no expired proof, has no span and no log.
+- The MCP SDK logs from `Warning` only. Read the request log and the span of the tool call.
+- A log line has no `MachineName`, `ThreadId`, `Application`, or `Environment` property. Read the host, the service, and the environment in the resource attributes.
+
 The Aspire MCP tools give the same data: `list_structured_logs`, `list_traces`, `list_trace_structured_logs`, and `list_console_logs`.
 
 For a dashboard with no AppHost, such as the standalone `aspire-dashboard` container, add `--dashboard-url http://localhost:18888`.
@@ -62,7 +69,7 @@ Pick the signal from the question that it answers:
 | How long did this work take? | `using var activity = Telemetry.Trace([("app.tenant_id", id)], "area.operation");` |
 | When did a point inside a span occur? | `Telemetry.AddEvent([], "area.event");` |
 | What did the app decide, and why? | `_logger.Here().Information("Created tenant {TenantId}", tenant.Id);` |
-| Work with no request and no job (startup, a hosted service) | `using var trace = Telemetry.TraceRoot([], "area.operation");` |
+| Work with no request and no job (startup, a hosted service) | `using var trace = Telemetry.TraceRoot([], "area.operation");`. A hosted service on a timer checks for work in a `SuppressInstrumentationScope`, and starts it only for a run that does work or fails |
 | Which code ran this query? | `.TagWithOperationCallSite("area.operation")` on the EF query |
 | An exception that is a server error | `Telemetry.RecordError(activity, exception);` |
 

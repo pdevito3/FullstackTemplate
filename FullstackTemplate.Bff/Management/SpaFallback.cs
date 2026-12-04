@@ -46,9 +46,18 @@ public static class SpaFallback
             // A missing file, such as an old bundle, keeps its 404
             else if (!Path.HasExtension(request.Path.Value))
             {
+                var pagePath = request.Path;
                 request.Path = IndexHtml;
-                // SAFETY: serveIndexHtml is null only when DevServer is set, and this branch runs only when it is not.
-                await serveIndexHtml!(context);
+                try
+                {
+                    // SAFETY: serveIndexHtml is null only when DevServer is set, and this branch runs only when it is not.
+                    await serveIndexHtml!(context);
+                }
+                finally
+                {
+                    // The request log reads the path after this, and a page is not a quiet SpaFile
+                    request.Path = pagePath;
+                }
                 return;
             }
 

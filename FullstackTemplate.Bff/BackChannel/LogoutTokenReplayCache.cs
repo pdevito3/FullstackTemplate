@@ -45,6 +45,15 @@ public sealed class LogoutTokenReplayCache(BffDbContext dbContext)
                 && t.IssuedAt >= issuedFrom, cancellationToken);
 
     /// <summary>
+    /// True when a row expired at or before <paramref name="now"/>, so that <see cref="DeleteExpiredAsync"/> has a row
+    /// to delete.
+    /// </summary>
+    public Task<bool> HasExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        dbContext.UsedLogoutTokens.AsNoTracking()
+            .TagWith("bff_used_logout_tokens.has_expired")
+            .AnyAsync(t => t.Expires <= now, cancellationToken);
+
+    /// <summary>
     /// Deletes at most <paramref name="batchSize"/> rows that expired at or before <paramref name="now"/>, and
     /// returns the number of rows that it deleted.
     /// </summary>

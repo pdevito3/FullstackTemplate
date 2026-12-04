@@ -1,4 +1,4 @@
-using System.Reflection;
+using FullstackTemplate.Bff.Management;
 using FullstackTemplate.Server.Resources.Extensions;
 using AppTelemetry = FullstackTemplate.Bff.Telemetry;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -76,7 +76,7 @@ public static class Extensions
                     .AddSource(serviceName)
                     .AddAspNetCoreInstrumentation(opts =>
                     {
-                        opts.Filter = ctx => !IsHealthProbe(ctx.Request.Path);
+                        opts.Filter = ctx => !IsHealthProbe(ctx.Request.Path) && !SpaFile.IsRequested(ctx);
                         opts.RecordException = true;
                         opts.EnrichWithHttpRequest = (activity, request) =>
                         {
@@ -115,10 +115,7 @@ public static class Extensions
         {
             lc.ReadFrom.Configuration(builder.Configuration)
                 .ReadFrom.Services(services)
-                .Enrich.FromLogContext()
-                .Enrich.WithMachineName()
-                .Enrich.WithThreadId()
-                .Enrich.WithProperty("Application", builder.Environment.ApplicationName);
+                .Enrich.FromLogContext();
 
             if (!string.IsNullOrWhiteSpace(otlpEndpoint))
                 lc.WriteTo.OpenTelemetry(options =>
@@ -148,7 +145,7 @@ public static class Extensions
         Dictionary<string, object> attributes = new()
         {
             ["service.name"] = builder.Environment.ApplicationName,
-            ["service.version"] = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "1.0.0",
+            ["service.version"] = AppTelemetry.ServiceVersion,
             ["service.instance.id"] = Environment.MachineName,
             ["deployment.environment"] = builder.Environment.EnvironmentName,
             ["host.name"] = Environment.MachineName,
@@ -204,14 +201,16 @@ public static class Extensions
         path.StartsWithSegments(HealthEndpointPath) || path.StartsWithSegments(AlivenessEndpointPath);
 
     /// <summary>
-    /// The request log level: Error for a failure, Verbose for a health probe, and Information for
-    /// all other requests. Verbose is below the minimum level, so a healthy probe writes no log.
+    /// The request log level: Error for a failure, Verbose for a health probe and for a file of the SPA
+    /// (<see cref="SpaFile"/>) with a status under 400, and Information for all other requests. Verbose is below the
+    /// minimum level, so a healthy probe and a served script write no log.
     /// </summary>
     public static LogEventLevel RequestLogLevel(HttpContext httpContext, double _, Exception? exception) =>
         (exception, httpContext.Response.StatusCode) switch
         {
             (not null, _) or (_, > 499) => LogEventLevel.Error,
             _ when IsHealthProbe(httpContext.Request.Path) => LogEventLevel.Verbose,
+            (_, < 400) when SpaFile.IsRequested(httpContext) => LogEventLevel.Verbose,
             _ => LogEventLevel.Information,
         };
 

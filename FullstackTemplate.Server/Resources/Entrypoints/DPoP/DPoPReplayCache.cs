@@ -18,6 +18,12 @@ public interface IDPoPReplayCache
     /// returns the number of rows that it deleted.
     /// </summary>
     Task<int> DeleteExpiredAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// True when a row expired at or before <paramref name="now"/>, so that <see cref="DeleteExpiredAsync"/> has a row
+    /// to delete.
+    /// </summary>
+    Task<bool> HasExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -30,4 +36,7 @@ public sealed class DPoPReplayCache(ISender sender) : IDPoPReplayCache
 
     public Task<int> DeleteExpiredAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken) =>
         sender.Send(new DeleteExpiredDPoPProofs.Command(now, batchSize), cancellationToken);
+
+    public Task<bool> HasExpiredAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        sender.Send(new HasExpiredDPoPProofs.Query(now), cancellationToken);
 }

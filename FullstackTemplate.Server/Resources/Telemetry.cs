@@ -3,6 +3,7 @@ namespace FullstackTemplate.Server.Resources;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 
 /// <summary>
@@ -24,6 +25,13 @@ public static class Telemetry
 
     public static readonly ActivitySource Source = new(ServiceName);
     public static readonly Meter Meter = new(ServiceName);
+
+    /// <summary>
+    /// The version of the build: the informational version, which <c>-p:Version</c> sets. The SDK adds the commit
+    /// after a <c>+</c> when it builds from a git checkout.
+    /// </summary>
+    public static string ServiceVersion { get; } =
+        typeof(Telemetry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
 
     public static readonly Counter<long> Errors = Meter.CreateCounter<long>(
         "app.errors",

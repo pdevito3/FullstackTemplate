@@ -13,7 +13,7 @@ WORKDIR /src/FullstackTemplate.Server
 RUN dotnet publish -c Release -o /app/publish
 
 # Runtime
-FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0-resolute AS runtime
 WORKDIR /app
 
 COPY --from=build /app/publish .

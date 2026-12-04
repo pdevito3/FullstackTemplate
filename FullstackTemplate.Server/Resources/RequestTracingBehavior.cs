@@ -37,7 +37,8 @@ public sealed class RequestTracingBehavior<TRequest, TResponse> : IPipelineBehav
 
             // A client error (validation, not found) is an expected outcome, so it is tagged but not
             // marked failed. Marking it Error would color a normal 4xx as a server fault in the trace.
-            if (!DomainError.IsClientError(exception))
+            // A caller that left is a client outcome too, and the HTTP span gives it 499.
+            if (!DomainError.IsClientError(exception) && !CallerLeft(exception, cancellationToken))
                 Telemetry.RecordError(activity, exception);
 
             throw;
@@ -50,4 +51,7 @@ public sealed class RequestTracingBehavior<TRequest, TResponse> : IPipelineBehav
             Telemetry.RequestDuration.Record(Stopwatch.GetElapsedTime(startedAt).TotalSeconds, tags);
         }
     }
+
+    private static bool CallerLeft(Exception exception, CancellationToken cancellationToken)
+        => exception is OperationCanceledException && cancellationToken.IsCancellationRequested;
 }

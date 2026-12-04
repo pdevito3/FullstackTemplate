@@ -762,6 +762,23 @@ const contractRules = [
   },
 ]
 
+// docs/frontend/code-style.md, "Dates and times", rule 4, and .agents/skills/writing-tests/SKILL.md: a date string is
+// midnight UTC, and the UTC date is not the date of the place.
+const dateStringRules = [{
+  selector: "NewExpression[callee.name='Date'][arguments.length=1][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/], CallExpression[callee.object.name='Date'][callee.property.name='parse'][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/]",
+  message: 'A date string is midnight UTC, which is the day before in a browser west of UTC. Show a date with no time with formatDate(parseDate(value), options) from @/lib/zoned-time.',
+}]
+const testTodayRules = [
+  {
+    selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+    message: 'Do not take the time from the clock of the machine. Set it with vi.useFakeTimers({ toFake: [\'Date\'] }) and vi.setSystemTime, and make the time from local parts, such as new Date(2026, 7, 15, 12).',
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(slice|substring)$/][callee.object.callee.property.name='toISOString']",
+    message: 'Do not take a date from the UTC date. From 00:00 UTC to local midnight in the Americas, it is one day after the local date. Make the date from local parts, or use todayAt(zone, now) from @/lib/zoned-time.',
+  },
+]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -779,6 +796,8 @@ export const spaChecksPlugin = {
     'remove-queries': restrictedSyntax,
     'search-params': restrictedSyntax,
     'contract-values': restrictedSyntax,
+    'date-strings': restrictedSyntax,
+    'test-today': restrictedSyntax,
   },
 }
 
@@ -876,6 +895,15 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/lib/api-contract.ts', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
     rules: { 'spa/contract-values': ['error', ...contractRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/zoned-time.ts'],
+    rules: { 'spa/date-strings': ['error', ...dateStringRules] },
+  },
+  {
+    files: ['src/**/*.test.{ts,tsx}'],
+    rules: { 'spa/test-today': ['error', ...testTodayRules] },
   },
   {
     files: ['src/routes/**/*.{ts,tsx}'],

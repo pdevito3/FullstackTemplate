@@ -1,11 +1,14 @@
 namespace FullstackTemplate.Server.Domain.Tenants;
 
+using System.Diagnostics.CodeAnalysis;
 using Domain;
 
 /// <summary>
 /// The tenants whose rows the current request can see. The tenant query filter reads it.
 /// There are three scopes: all tenants, one tenant, and no tenant.
 /// </summary>
+[SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+    Justification = "The scope itself, not an access decision.")]
 public sealed record TenantScope
 {
     /// <summary>

@@ -174,3 +174,8 @@ M:Microsoft.AspNetCore.Http.HttpRequestJsonExtensions.ReadFromJsonAsync(Microsof
 M:Microsoft.AspNetCore.Http.Results.Json(System.Object,System.Text.Json.JsonSerializerOptions,System.String,System.Nullable{System.Int32});Call the overload that takes a JsonTypeInfo from a [JsonSerializable] context, for example EntrypointJsonContext.Default.PaginationMetadata. See docs/backend/source-generators.md.
 M:Microsoft.AspNetCore.Http.Results.Json``1(``0,System.Text.Json.JsonSerializerOptions,System.String,System.Nullable{System.Int32});Call the overload that takes a JsonTypeInfo from a [JsonSerializable] context, for example EntrypointJsonContext.Default.PaginationMetadata. See docs/backend/source-generators.md.
 M:Microsoft.AspNetCore.Http.TypedResults.Json``1(``0,System.Text.Json.JsonSerializerOptions,System.String,System.Nullable{System.Int32});Call the overload that takes a JsonTypeInfo from a [JsonSerializable] context, for example EntrypointJsonContext.Default.PaginationMetadata. See docs/backend/source-generators.md.
+
+// The tenant scope says which rows a query can see. It is not a permission. A caller that sees all tenants does not
+// manage them. Only TenantScope, the tenant query filter, AppDbContext.InTenantScopeAsync, and the code that picks the
+// tenant of a new row read it, and they suppress this ban.
+P:FullstackTemplate.Server.Domain.Tenants.TenantScope.IncludesAllTenants;The tenant scope is not an access decision. Use Caller.ManagesAllTenants or Caller.RequireManagesAllTenants().

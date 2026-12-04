@@ -32,6 +32,12 @@ public class BannedApiSuppressionTests
         "FullstackTemplate.Server/Resources/Storage/ObjectStorage.cs",
         "FullstackTemplate.Server/Resources/Storage/ObjectStorageRegistration.cs",
         "FullstackTemplate.Server/Resources/Storage/ObjectWriter.cs",
+        "FullstackTemplate.Server/Databases/AppDbContext.cs",
+        "FullstackTemplate.Server/Databases/TenantQueryFilterExtension.cs",
+        "FullstackTemplate.Server/Domain/Agents/Features/AddAgent/AddAgent.cs",
+        "FullstackTemplate.Server/Domain/Invites/Features/AddInvite/AddInvite.cs",
+        "FullstackTemplate.Server/Domain/Tenants/TenantScope.cs",
+        "FullstackTemplate.Server/Domain/Users/Features/AddUser/AddUser.cs",
     ];
 
     private static readonly string[] SettingsExtensions = [".cs", ".csproj", ".props", ".editorconfig", ".globalconfig"];

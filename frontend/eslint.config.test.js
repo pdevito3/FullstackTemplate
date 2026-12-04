@@ -368,6 +368,28 @@ export function listKey(params: RecordListParams) {
   })
 })
 
+describe('server-state/query-fn-passes-signal', () => {
+  const withClient = (body) => `import { getRecord } from '@/api/generated/records/clients/get-record'\nimport { readLocal } from './read-local'\n${body}`
+
+  it('reports a generated client that the query function calls with no signal, and the client as the query function', () => {
+    const code = withClient(`export const a = queryOptions({ queryKey: RecordKeys.detail(id), queryFn: () => getRecord({ path: { id } }) })
+export const b = queryOptions({ queryKey: RecordKeys.all, queryFn: getRecord })`)
+
+    expect(serverStateMessages(code)).toEqual([
+      'query-fn-passes-signal: Give the signal of the query to the client',
+      'query-fn-passes-signal: Do not give the client itself as the query function. It takes the query context as its options. Write `queryFn: ({ signal }) => getRecord({ ...',
+    ])
+  })
+
+  it('takes a client that gets the signal, and a function that is not a generated client', () => {
+    const code = withClient(`export const a = queryOptions({ queryKey: RecordKeys.detail(id), queryFn: ({ signal }) => getRecord({ path: { id }, signal }) })
+export const b = queryOptions({ queryKey: RecordKeys.all, queryFn: () => readLocal() })
+export const c = queryOptions({ queryKey: RecordKeys.all, queryFn: readLocal })`)
+
+    expect(serverStateMessages(code)).toEqual([])
+  })
+})
+
 describe('words made from a code', () => {
   // The config of the app, so that a later block that replaces no-restricted-syntax for one of these files fails the test
   // Most of these files are not on disk, so the TypeScript program of messages/failure-text does not have them.

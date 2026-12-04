@@ -418,8 +418,48 @@ export const keyHasEachParamRule = {
   },
 }
 
+const generatedClientModule = /^@\/api\/generated[^/]*\/[^/]+\/clients\//
+
+// docs/frontend/server-state.md: give the signal to the client, so that TanStack Query can cancel the request.
+export const queryFnPassesSignalRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      signal: 'Give the signal of the query to the client, so that TanStack Query can cancel the request: `queryFn: ({ signal }) => {{name}}({ ..., signal })`.',
+      direct: 'Do not give the client itself as the query function. It takes the query context as its options. Write `queryFn: ({ signal }) => {{name}}({ ..., signal })`.',
+    },
+  },
+  create(context) {
+    const { sourceCode } = context
+    const clientName = (identifier) => {
+      const def = resolve(sourceCode.getScope(identifier), identifier.name)?.defs[0]
+      return def?.type === 'ImportBinding' && generatedClientModule.test(def.parent.source.value) ? identifier.name : null
+    }
+    const passesSignal = (options) => options?.type === 'ObjectExpression'
+      && options.properties.some((p) => p.type === 'SpreadElement' || (!p.computed && p.key.name === 'signal'))
+    return {
+      "Property[key.name='queryFn'] > Identifier.value"(node) {
+        const name = clientName(node)
+        if (name)
+          context.report({ node, messageId: 'direct', data: { name } })
+      },
+      "Property[key.name='queryFn'] CallExpression[callee.type='Identifier']"(node) {
+        const name = clientName(node.callee)
+        if (name && !passesSignal(node.arguments[0]))
+          context.report({ node, messageId: 'signal', data: { name } })
+      },
+    }
+  },
+}
+
 export const serverStatePlugin = {
-  rules: { 'no-copied-state': noCopiedStateRule, 'query-key-has-inputs': queryKeyHasInputsRule, 'key-has-each-param': keyHasEachParamRule },
+  rules: {
+    'no-copied-state': noCopiedStateRule,
+    'query-key-has-inputs': queryKeyHasInputsRule,
+    'key-has-each-param': keyHasEachParamRule,
+    'query-fn-passes-signal': queryFnPassesSignalRule,
+  },
 }
 
 const selectorStringRule = (message) => ({
@@ -680,6 +720,26 @@ export const permissionCheckRules = [
   },
 ]
 
+// docs/frontend/server-state.md: the rules of a query and of a form.
+const queryRules = [
+  {
+    selector: "Property[key.name='queryKey'] > ArrayExpression.value",
+    message: 'Take the query key from the key factory of the feature, such as UserKeys.detail(id) in user.keys.ts, so that an invalidate finds each key.',
+  },
+  {
+    selector: "CallExpression[callee.name=/^(use(Suspense)?InfiniteQuery|infiniteQueryOptions)$/] > ObjectExpression.arguments:first-child:not(:has(Property[key.name='select'] CallExpression[callee.name='uniqueById']))",
+    message: 'Join the pages in select with uniqueById from @/lib/pagination. A row that the Server adds between two page loads shows on two pages, and a repeated key freezes a React Aria collection.',
+  },
+  {
+    selector: "CallExpression[callee.property.name='fetchNextPage'] Property[key.name='cancelRefetch']",
+    message: 'Call fetchNextPage() with no cancelRefetch. With cancelRefetch: false, a call while page 1 loads again does nothing, so the next page does not load.',
+  },
+  {
+    selector: "CallExpression[callee.name='useForm'] > ObjectExpression > Property[key.name='values']",
+    message: 'Give the server data to the form in defaultValues, not values. With values, a refetch puts the new version under the edits of the user, and the save overwrites a change that the user did not see.',
+  },
+]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -693,6 +753,7 @@ export const spaChecksPlugin = {
     'no-barrel': restrictedSyntax,
     'kebab-case-file': kebabCaseFileRule,
     'permission-check': restrictedSyntax,
+    'query-rules': restrictedSyntax,
   },
 }
 
@@ -774,7 +835,11 @@ export default tseslint.config(
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
-    rules: { 'spa/permission-check': ['error', ...permissionCheckRules] },
+    rules: {
+      'spa/permission-check': ['error', ...permissionCheckRules],
+      'spa/query-rules': ['error', ...queryRules],
+      'server-state/query-fn-passes-signal': 'error',
+    },
   },
   {
     // A .d.ts file declares the default export of a module that Vite loads, such as an SVG.

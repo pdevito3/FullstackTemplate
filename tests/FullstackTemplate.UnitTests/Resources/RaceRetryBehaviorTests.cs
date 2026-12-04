@@ -1,6 +1,7 @@
 namespace FullstackTemplate.UnitTests.Resources;
 
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using FullstackTemplate.Server.Databases;
 using FullstackTemplate.Server.Domain.Tenants;
 using FullstackTemplate.Server.Domain.Users;
@@ -120,7 +121,65 @@ public sealed class RaceRetryBehaviorTests : IDisposable
         runs.ShouldBe(1);
     }
 
+    [Test]
+    public async Task command_that_is_not_marked_is_not_run_again_after_a_lost_race()
+    {
+        // Arrange
+        using var dbContext = CreateContext();
+        var runs = 0;
+        RequestHandlerDelegate<string> handler = _ =>
+        {
+            runs++;
+            throw new StaleVersionException();
+        };
+
+        // Act
+        var act = () => new RaceRetryBehavior<PlainCommand, string>(dbContext, TimeProvider.System)
+            .Handle(new PlainCommand(), handler, CancellationToken.None);
+
+        // Assert
+        await act.ShouldThrowAsync<StaleVersionException>();
+        runs.ShouldBe(1);
+    }
+
+    [Test]
+    public void pipeline_of_a_command_that_is_not_marked_resolves_with_no_exception()
+    {
+        // Arrange
+        var services = new ServiceCollection()
+            .AddSingleton(TimeProvider.System)
+            .AddScoped(_ => CreateContext())
+            .AddTransient(typeof(IPipelineBehavior<,>), typeof(RaceRetryBehavior<,>));
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var thread = Environment.CurrentManagedThreadId;
+        var thrown = new List<string>();
+        void Note(object? sender, FirstChanceExceptionEventArgs args)
+        {
+            if (Environment.CurrentManagedThreadId == thread)
+                thrown.Add(args.Exception.GetType().Name);
+        }
+
+        // Act
+        List<IPipelineBehavior<PlainCommand, string>> behaviors;
+        AppDomain.CurrentDomain.FirstChanceException += Note;
+        try
+        {
+            behaviors = scope.ServiceProvider.GetServices<IPipelineBehavior<PlainCommand, string>>().ToList();
+        }
+        finally
+        {
+            AppDomain.CurrentDomain.FirstChanceException -= Note;
+        }
+
+        // Assert
+        thrown.ShouldBeEmpty("dotnet.exceptions counts each of these");
+        behaviors.ShouldHaveSingleItem();
+    }
+
     private sealed record RacedCommand : IRequest<string>, IRunsAgainWhenRaced;
+
+    private sealed record PlainCommand : IRequest<string>;
 
     private static AppDbContext CreateContext()
     {

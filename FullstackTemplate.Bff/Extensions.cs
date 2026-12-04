@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using FullstackTemplate.Bff.Management;
 using FullstackTemplate.Server.Resources.Extensions;
 using AppTelemetry = FullstackTemplate.Bff.Telemetry;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -88,6 +90,13 @@ public static class Extensions
                                 activity.DisplayName = $"{request.Method} {request.Path.Value}";
                                 activity.SetTag("http.route", request.Path.Value);
                             }
+                        };
+                        // A response of the SPA that succeeded has no child span, so it goes to no exporter. The
+                        // exporters skip a span with no Recorded flag.
+                        opts.EnrichWithHttpResponse = (activity, response) =>
+                        {
+                            if (activity.Status != ActivityStatusCode.Error && SpaResponse.Succeeded(response.HttpContext))
+                                activity.ActivityTraceFlags &= ~ActivityTraceFlags.Recorded;
                         };
                     })
                     .AddHttpClientInstrumentation(opts => opts.RecordException = true);
@@ -200,14 +209,16 @@ public static class Extensions
         path.StartsWithSegments(HealthEndpointPath) || path.StartsWithSegments(AlivenessEndpointPath);
 
     /// <summary>
-    /// The request log level: Error for a failure, Verbose for a health probe, and Information for
-    /// all other requests. Verbose is below the minimum level, so a healthy probe writes no log.
+    /// The request log level: Error for a failure, Verbose for a health probe and for a response of the SPA that
+    /// succeeded (<see cref="SpaResponse"/>), and Information for all other requests. Verbose is below the minimum
+    /// level, so a healthy probe and a page load write no log.
     /// </summary>
     public static LogEventLevel RequestLogLevel(HttpContext httpContext, double _, Exception? exception) =>
         (exception, httpContext.Response.StatusCode) switch
         {
             (not null, _) or (_, > 499) => LogEventLevel.Error,
             _ when IsHealthProbe(httpContext.Request.Path) => LogEventLevel.Verbose,
+            _ when SpaResponse.Succeeded(httpContext) => LogEventLevel.Verbose,
             _ => LogEventLevel.Information,
         };
 

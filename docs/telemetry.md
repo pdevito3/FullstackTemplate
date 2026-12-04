@@ -46,6 +46,7 @@ Server   PUT api/v{version}/tenants/{id}
 | `FullstackTemplate.Server/Resources/Extensions/HostExtensions.cs` | OpenTelemetry and Serilog registration, resource attributes, framework meters, request log level |
 | `FullstackTemplate.Bff/Telemetry.cs`, `FullstackTemplate.Bff/LoginTraceLink.cs` | BFF telemetry and the login trace link |
 | `FullstackTemplate.Bff/LoggerExtensions.cs`, `FullstackTemplate.Bff/Extensions.cs` | The BFF copies of `Here()` and of the registration |
+| `FullstackTemplate.Bff/Management/SpaResponse.cs` | Marks a response of the SPA, so that its request log and its span stay quiet when it succeeds |
 
 ## Log, span, or event
 
@@ -308,6 +309,7 @@ In Development, the console uses a `Serilog.Expressions` template. Each line sho
 - An exception or a status code of 500 or more gives `Error`.
 - A health probe (`/health` or `/alive`) gives `Verbose`, so the default minimum level drops it.
 - A health probe that the caller leaves during a check gives `Verbose`. In the server and the BFF, `CallerCancellationHealthCheck` ends each check with the cancellation, so the exception handler gives 499, not 503. A check that runs past its own timeout still reports `Unhealthy` at `Error`.
+- In the BFF, a response of the SPA with a status under 400 gives `Verbose`: a file of `wwwroot`, the `index.html` of a page, or the redirect of a page to the Vite dev server. A page load asks for each script and style, and these logs say no more than the browser knows. The request span of such a response goes to no exporter too. `SpaResponse` marks the response where the BFF serves the SPA, so a proxied `/api` call, an endpoint of the BFF, and an OIDC callback keep their log and span. A missing file (404) and a failure also keep them.
 - All other requests give `Information`.
 
 ## Tests

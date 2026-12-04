@@ -39,6 +39,7 @@ public static class SpaFallback
             {
                 if (LocalUrl.TryParse(request.Path.ToUriComponent() + request.QueryString.ToUriComponent(), out var localUrl))
                 {
+                    SpaResponse.Mark(context);
                     context.Response.Redirect(spaOrigin.Resolve(localUrl));
                     return;
                 }

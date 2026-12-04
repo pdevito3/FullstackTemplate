@@ -110,6 +110,8 @@ public sealed class ServerProcess : IAsyncDisposable
         {
             if (_process.HasExited)
             {
+                // HasExited can be true before the readers get the last lines, and the wait gives them all
+                await _process.WaitForExitAsync();
                 var message = $"The Server stopped with exit code {_process.ExitCode}.{Environment.NewLine}{string.Join(Environment.NewLine, Output)}";
                 if (Output.Any(line => line.Contains(nameof(AddressInUseException), StringComparison.Ordinal)))
                     throw new PortTakenException(message);

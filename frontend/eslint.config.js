@@ -840,7 +840,10 @@ export default tseslint.config(
       'import-x': importX,
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+      // docs/frontend/client-state.md, "Calculate, do not store".
+      'react-hooks/set-state-in-effect': 'error',
       'react-refresh/only-export-components': [
         'error',
         { allowConstantExport: true },

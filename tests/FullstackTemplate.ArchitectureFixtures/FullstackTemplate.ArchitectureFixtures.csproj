@@ -19,4 +19,12 @@
         <ProjectReference Include="..\..\FullstackTemplate.Server\FullstackTemplate.Server.csproj" />
     </ItemGroup>
 
+    <!-- The BackWave generator would make a second BackWaveJobs type for the job fixtures, which clashes with the one of
+         the Server in the unit tests. The fixtures are never run as jobs. -->
+    <Target Name="RemoveBackWaveGenerator" BeforeTargets="CoreCompile">
+        <ItemGroup>
+            <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::Copy('%(Filename)').StartsWith('BackWave.SourceGenerators'))" />
+        </ItemGroup>
+    </Target>
+
 </Project>

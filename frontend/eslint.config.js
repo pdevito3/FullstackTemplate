@@ -740,6 +740,12 @@ const queryRules = [
   },
 ]
 
+// docs/frontend/server-state.md: the page leaves a deleted record before its detail query goes.
+const removeQueriesRules = [{
+  selector: "CallExpression[callee.property.name='removeQueries']",
+  message: 'A mutation hook does not remove the detail query: the open page then reads the record again and shows a 404. Call leaveDeletedRecord from @/lib/leave-deleted-record in the onSuccess of mutate on the page.',
+}]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -754,6 +760,7 @@ export const spaChecksPlugin = {
     'kebab-case-file': kebabCaseFileRule,
     'permission-check': restrictedSyntax,
     'query-rules': restrictedSyntax,
+    'remove-queries': restrictedSyntax,
   },
 }
 
@@ -846,6 +853,11 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/**/*.d.ts'],
     rules: { 'import-x/no-default-export': 'error' },
+  },
+  {
+    files: ['src/**/apis/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: { 'spa/remove-queries': ['error', ...removeQueriesRules] },
   },
   {
     files: ['src/**/index.ts'],

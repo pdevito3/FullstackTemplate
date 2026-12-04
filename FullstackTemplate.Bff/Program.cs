@@ -42,7 +42,6 @@ try
     // Bff:PublicOrigin, the forwarded headers, and the host filter
     builder.Services.AddHostTrust();
     builder.Services.AddSingleton(provider => SpaOrigin.FromConfiguration(provider.GetRequiredService<IConfiguration>()));
-    builder.Services.Configure<StaticFileOptions>(options => options.OnPrepareResponse = file => SpaResponse.Mark(file.Context));
     // The login of the jobs dashboard. Each other endpoint gets the default challenge and forbid.
     builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, JobsDashboardLogin>();
 

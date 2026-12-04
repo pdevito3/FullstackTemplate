@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using FullstackTemplate.Bff.Management;
 using FullstackTemplate.Server.Resources.Extensions;
 using AppTelemetry = FullstackTemplate.Bff.Telemetry;
@@ -77,7 +76,7 @@ public static class Extensions
                     .AddSource(serviceName)
                     .AddAspNetCoreInstrumentation(opts =>
                     {
-                        opts.Filter = ctx => !IsHealthProbe(ctx.Request.Path);
+                        opts.Filter = ctx => !IsHealthProbe(ctx.Request.Path) && !SpaFile.IsRequested(ctx);
                         opts.RecordException = true;
                         opts.EnrichWithHttpRequest = (activity, request) =>
                         {
@@ -90,12 +89,6 @@ public static class Extensions
                                 activity.DisplayName = $"{request.Method} {request.Path.Value}";
                                 activity.SetTag("http.route", request.Path.Value);
                             }
-                        };
-                        // The exporters skip a span with no Recorded flag.
-                        opts.EnrichWithHttpResponse = (activity, response) =>
-                        {
-                            if (activity.Status != ActivityStatusCode.Error && SpaResponse.Succeeded(response.HttpContext))
-                                activity.ActivityTraceFlags &= ~ActivityTraceFlags.Recorded;
                         };
                     })
                     .AddHttpClientInstrumentation(opts => opts.RecordException = true);
@@ -208,16 +201,16 @@ public static class Extensions
         path.StartsWithSegments(HealthEndpointPath) || path.StartsWithSegments(AlivenessEndpointPath);
 
     /// <summary>
-    /// The request log level: Error for a failure, Verbose for a health probe and for a response of the SPA that
-    /// succeeded (<see cref="SpaResponse"/>), and Information for all other requests. Verbose is below the minimum
-    /// level, so a healthy probe and a page load write no log.
+    /// The request log level: Error for a failure, Verbose for a health probe and for a file of the SPA
+    /// (<see cref="SpaFile"/>) with a status under 400, and Information for all other requests. Verbose is below the
+    /// minimum level, so a healthy probe and a served script write no log.
     /// </summary>
     public static LogEventLevel RequestLogLevel(HttpContext httpContext, double _, Exception? exception) =>
         (exception, httpContext.Response.StatusCode) switch
         {
             (not null, _) or (_, > 499) => LogEventLevel.Error,
             _ when IsHealthProbe(httpContext.Request.Path) => LogEventLevel.Verbose,
-            _ when SpaResponse.Succeeded(httpContext) => LogEventLevel.Verbose,
+            (_, < 400) when SpaFile.IsRequested(httpContext) => LogEventLevel.Verbose,
             _ => LogEventLevel.Information,
         };
 

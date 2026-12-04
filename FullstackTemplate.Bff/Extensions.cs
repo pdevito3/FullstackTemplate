@@ -1,4 +1,3 @@
-using System.Reflection;
 using FullstackTemplate.Server.Resources.Extensions;
 using AppTelemetry = FullstackTemplate.Bff.Telemetry;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -145,7 +144,7 @@ public static class Extensions
         Dictionary<string, object> attributes = new()
         {
             ["service.name"] = builder.Environment.ApplicationName,
-            ["service.version"] = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "1.0.0",
+            ["service.version"] = AppTelemetry.ServiceVersion,
             ["service.instance.id"] = Environment.MachineName,
             ["deployment.environment"] = builder.Environment.EnvironmentName,
             ["host.name"] = Environment.MachineName,

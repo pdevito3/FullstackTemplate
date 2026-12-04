@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button"
 import {
   DialogDescriptionContext,
   useDialogDescriptionId,
-} from "@/components/ui/dialog-description"
+} from "@/components/ui/use-dialog-description"
 
 function ResponsiveDialogTrigger({ ...props }: DialogTriggerPrimitiveProps) {
   return (

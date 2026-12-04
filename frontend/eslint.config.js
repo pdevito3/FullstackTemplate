@@ -819,6 +819,16 @@ const noGuardDisableRule = {
   },
 }
 
+// docs/frontend.md, section "Structure": the variants of components/ui live in *-variants.ts, and the hooks in use-*.ts.
+const variantRules = [{
+  selector: "CallExpression[callee.name='cva']:not(CallExpression[callee.name='withMergedClasses'] > CallExpression.arguments)",
+  message: 'Wrap the cva call in withMergedClasses from @/lib/utils. Then a direct call, such as buttonVariants({ variant: "outline" }), merges a base class and a variant class for the same CSS property.',
+}]
+const variantImportRules = [{
+  selector: "ImportDeclaration[source.value=/^@\\u002Fcomponents\\u002Fui\\u002F(?!use-)[^\\u002F]+$/]:not([source.value=/-variants$/]) > ImportSpecifier[imported.name=/(Variants$|^use[A-Z])/]",
+  message: 'Import the variants from the *-variants.ts file and a hook from the use-*.ts file of the component, such as buttonVariants from @/components/ui/button-variants.',
+}]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -840,6 +850,8 @@ export const spaChecksPlugin = {
     'test-today': restrictedSyntax,
     'library-imports': restrictedImports,
     'no-guard-disable': noGuardDisableRule,
+    'variants': restrictedSyntax,
+    'variant-imports': restrictedSyntax,
   },
 }
 
@@ -925,6 +937,7 @@ export default tseslint.config(
       'spa/code-style': ['error', ...codeStyleRules],
       'spa/kebab-case-file': 'error',
       'spa/library-imports': ['error', libraryImports],
+      'spa/variant-imports': ['error', ...variantImportRules],
     },
   },
   {
@@ -959,6 +972,10 @@ export default tseslint.config(
   {
     files: ['src/routes/**/*.{ts,tsx}'],
     rules: { 'spa/search-params': ['error', ...searchParamRules] },
+  },
+  {
+    files: ['src/components/ui/*-variants.ts'],
+    rules: { 'spa/variants': ['error', ...variantRules] },
   },
   {
     files: ['src/**/apis/**/*.{ts,tsx}'],

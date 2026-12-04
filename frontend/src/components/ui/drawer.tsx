@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import {
   DialogDescriptionContext,
   useDialogDescriptionId,
-} from "@/components/ui/dialog-description"
+} from "@/components/ui/use-dialog-description"
 
 function isBefore(node: Node, other: Node) {
   return (node.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0

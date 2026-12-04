@@ -779,6 +779,21 @@ const testTodayRules = [
   },
 ]
 
+// docs/frontend/client-state.md and code-style.md: TanStack Query holds the server state, React holds the client state,
+// and the UI is React Aria with the components of src/components/ui.
+const libraryImports = {
+  patterns: [
+    {
+      group: ['zustand', 'zustand/*', 'jotai', 'jotai/*', 'redux', '@reduxjs/toolkit', '@reduxjs/toolkit/*', 'react-redux', 'mobx', 'mobx-react*', 'valtio', 'valtio/*', 'recoil'],
+      message: 'Do not add a global store. Keep server data in TanStack Query, and client state in useState, the URL, or a React context (docs/frontend/client-state.md).',
+    },
+    {
+      group: ['@mui/*', 'antd', 'antd/*', '@chakra-ui/*'],
+      message: 'Do not add a second UI library. Use the components of @/components/ui, which build on React Aria.',
+    },
+  ],
+}
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -798,6 +813,7 @@ export const spaChecksPlugin = {
     'contract-values': restrictedSyntax,
     'date-strings': restrictedSyntax,
     'test-today': restrictedSyntax,
+    'library-imports': restrictedImports,
   },
 }
 
@@ -874,6 +890,7 @@ export default tseslint.config(
       'no-nested-ternary': 'error',
       'spa/code-style': ['error', ...codeStyleRules],
       'spa/kebab-case-file': 'error',
+      'spa/library-imports': ['error', libraryImports],
     },
   },
   {

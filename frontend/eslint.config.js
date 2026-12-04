@@ -430,7 +430,7 @@ const selectorStringRule = (message) => ({
 // docs/frontend/server-state.md, rule 7.
 const queryErrorMessage = 'A failed refetch also sets isError, while the query still has the data of the last answer. Branch on isLoadingError to show the error in place of the data, so that a failed refetch keeps the page and the edits of the user.'
 const readsIsError = ":matches(Identifier[name='isError'], :has(Identifier[name='isError']))"
-const queryErrorRules = [
+export const queryErrorRules = [
   { selector: `:matches(IfStatement, ConditionalExpression):has(JSXElement, JSXFragment) > ${readsIsError}.test`, message: queryErrorMessage },
   { selector: `LogicalExpression:matches([right.type='JSXElement'], [right.type='JSXFragment']) > ${readsIsError}.left`, message: queryErrorMessage },
 ]
@@ -603,7 +603,7 @@ const generatedClientRules = {
   }],
 }
 const dtoTypeMessage = 'Do not write a DTO type by hand. Import the type that Kubb generates from @/api/generated*/<tag>/types. After a change to the Server API, run `pnpm generate:api`.'
-const dtoTypeRules = [
+export const dtoTypeRules = [
   { selector: 'TSInterfaceDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
   { selector: 'TSTypeAliasDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
 ]
@@ -635,7 +635,7 @@ const builderImportRules = {
 }
 
 // docs/frontend/code-style.md, sections "TypeScript", "React components", and "Files and imports".
-const codeStyleRules = [
+export const codeStyleRules = [
   { selector: 'TSEnumDeclaration', message: 'Do not use an enum. Use a string union, and make a list of its options with `as const`.' },
   {
     selector: "CallExpression[callee.property.name='then']",
@@ -669,7 +669,7 @@ const kebabCaseFileRule = {
 
 // docs/frontend/server-state.md, rule 8: the SPA shows what the Server allows. It does not copy a permission check.
 const permissionCheckMessage = 'Do not check a permission in the SPA. Show what the Server allows with allowedActions or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of docs/backend/dtos-and-mappings.md).'
-const permissionCheckRules = [
+export const permissionCheckRules = [
   {
     selector: "CallExpression[callee.property.name=/^(includes|has|indexOf)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i])[arguments.0.type='Literal']",
     message: permissionCheckMessage,

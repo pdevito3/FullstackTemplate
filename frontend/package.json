@@ -12,7 +12,8 @@
     "preinstall": "node -e \"process.env.npm_config_user_agent?.startsWith('pnpm/') || (console.error('frontend/ uses pnpm. Run pnpm install, not npm or yarn.'), process.exit(1))\"",
     "dev": "vite",
     "build": "vite build && tsc -b",
-    "lint": "eslint . --max-warnings=0",
+    "lint": "eslint . --max-warnings=0 && pnpm lint:skills",
+    "lint:skills": "cd .. && eslint --config frontend/eslint.skills.config.js --max-warnings=0 .agents/skills",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "generate:api": "kubb generate",
@@ -47,6 +48,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@eslint/markdown": "^9.0.0",
     "@kubb/plugin-axios": "^5.7.0",
     "@kubb/plugin-ts": "^5.0.14",
     "@kubb/plugin-zod": "^5.4.12",

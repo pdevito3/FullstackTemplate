@@ -123,7 +123,7 @@ function RoomPage() {
   const headingRef = useRef<HTMLHeadingElement>(null)
 
   if (room.isPending) return <p role="status" aria-label="Loading room">Loading room</p>
-  if (room.isError) return <QueryError title="The room did not load." error={room.error} onRetry={() => room.refetch()} />
+  if (room.isLoadingError) return <QueryError title="The room did not load." error={room.error} onRetry={() => room.refetch()} />
 
   const handleDelete = () =>
     remove.mutate(id, {
@@ -167,18 +167,20 @@ const handleLoadLatest = async () => {
   if (loaded) serverErrors.clear()
 }
 
-// First in the form. refetchError is `room.isRefetchError ? room.error : null` from the page:
-{refetchError !== null && serverErrors.problem?.kind !== 'stale' && !form.formState.isSubmitting && (
+const firstInTheForm = refetchError !== null && serverErrors.problem?.kind !== 'stale' && !form.formState.isSubmitting && (
   <QueryError title="The latest room did not load." error={refetchError} isRetrying={latest.isLoading} onRetry={handleLoadLatest} />
-)}
+)
 
-// After RefusedSaveAlert:
-<StaleVersionAlert
-  noun="room"
-  problem={serverErrors.problem}
-  isLoadingLatest={latest.isLoading}
-  loadError={refetchError}
-  onLoadLatest={handleLoadLatest}
-/>
-<LatestLoadedNote noun="room" changed={latest.changed} labels={FIELD_LABELS} />
+const afterRefusedSaveAlert = (
+  <>
+    <StaleVersionAlert
+      noun="room"
+      problem={serverErrors.problem}
+      isLoadingLatest={latest.isLoading}
+      loadError={refetchError}
+      onLoadLatest={handleLoadLatest}
+    />
+    <LatestLoadedNote noun="room" changed={latest.changed} labels={FIELD_LABELS} />
+  </>
+)
 ```

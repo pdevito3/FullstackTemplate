@@ -119,7 +119,7 @@ export default async ({ page, step, capture, settle, expect, login }) => {
 
   await step('edit the date badge of Recently Updated: the Date input has the focus', async () => {
     await page.getByRole('button', { name: 'Recently Updated' }).click()
-    await page.getByRole('button', { name: /^Updated Date \| Equals \| After / }).click()
+    await page.getByRole('button', { name: /^Updated Date \| After / }).click()
     const dialog = page.getByRole('dialog', { name: 'Edit Updated Date Filter' })
     await expect(dialog).toBeVisible()
     // The date control loads lazily: the dialog shows a placeholder until its chunk is in.

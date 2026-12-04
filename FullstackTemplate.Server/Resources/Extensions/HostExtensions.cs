@@ -113,9 +113,6 @@ public static class HostExtensions
             lc.ReadFrom.Configuration(builder.Configuration)
                 .ReadFrom.Services(services)
                 .Enrich.FromLogContext()
-                .Enrich.WithMachineName()
-                .Enrich.WithThreadId()
-                .Enrich.WithProperty("Application", builder.Environment.ApplicationName)
                 .Enrich.With<GrpcStatusDetailRedaction>();
 
             if (!string.IsNullOrWhiteSpace(otlpEndpoint))

@@ -20,8 +20,6 @@
     <PackageReference Include="CommunityToolkit.Aspire.Hosting.Floci" />
     <PackageReference Include="Labcoat.Aspire.Hosting" />
     <PackageReference Include="Serilog.AspNetCore" />
-    <PackageReference Include="Serilog.Enrichers.Environment" />
-    <PackageReference Include="Serilog.Enrichers.Thread" />
   </ItemGroup>
 
   <ItemGroup>

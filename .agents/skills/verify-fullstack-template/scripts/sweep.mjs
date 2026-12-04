@@ -422,6 +422,10 @@ export const knownMissingRings = [
 // With an open overlay, it checks only the elements in the overlay, because a focus outside closes a popover.
 export async function markFocusRingFaults({ insideOverlay, known }) {
   document.querySelectorAll('[data-sweep-fault]').forEach((el) => el.removeAttribute('data-sweep-fault'))
+  // React Aria sets data-focus-visible only when the last input was a key, and a recipe often ends with a click. A key
+  // event on the document sets the keyboard mode, as a press of Tab does, and no element gets it.
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F24', bubbles: true }))
+  document.dispatchEvent(new KeyboardEvent('keyup', { key: 'F24', bubbles: true }))
   const overlays = '[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-slot=popover-content]'
   const root = insideOverlay ? [...document.querySelectorAll(overlays)].filter((el) => el.checkVisibility()).at(-1) : document.body
   if (!root) return []
@@ -472,9 +476,10 @@ export async function markFocusRingFaults({ insideOverlay, known }) {
     return [outline, background, ...shadowLayers(style.boxShadow).filter(isShown)].filter(Boolean).join(' | ')
   })
   const faults = []
-  const noTransitions = document.createElement('style')
-  noTransitions.textContent = '*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; }'
-  document.head.append(noTransitions)
+  // A constructed style sheet, because a Content Security Policy with no 'unsafe-inline' in style-src refuses a style element.
+  const noTransitions = new CSSStyleSheet()
+  noTransitions.replaceSync('*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; }')
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, noTransitions]
   // React renders a state that a focus event sets, such as data-focus-visible, in a microtask.
   const rendered = () => new Promise((resolve) => setTimeout(resolve, 0))
   // A highlight moves to the focused item in an animation frame, with an animation. The check ends the animation.
@@ -526,9 +531,13 @@ export async function markFocusRingFaults({ insideOverlay, known }) {
       text: name, how: 'shows no outline or box shadow when the keyboard focuses it' })
   }
   document.activeElement?.blur()
-  noTransitions.remove()
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== noTransitions)
   return faults
 }
+
+// The focus ring check holds the UI of the app. The login page of the IdP and the BackWave dashboard under /backwave
+// come from other projects, so the app cannot change their focus rings.
+export const ownsPage = (url, webUrl) => new URL(url).origin === new URL(webUrl).origin && !new URL(url).pathname.startsWith('/backwave')
 
 function recordFault(faults, measured, { at, url, config }) {
   const key = [new URL(url).pathname, measured.kind, measured.element, measured.text, measured.how.replace(/-?\d+/g, '')].join('|')
@@ -547,7 +556,7 @@ function recordFault(faults, measured, { at, url, config }) {
 // or forgets the last focused element, so that the next focus check does not report a loss that the sweep caused.
 // A loss from before the capture stays for the focus check at the end of the step.
 // A capture that holds an open overlay is swept at the size and the font of the recipe, and its screenshots do not scroll.
-export async function sweepCapture({ page, cdp, settle, outDir, capture, faults, holdsOverlay }) {
+export async function sweepCapture({ page, cdp, settle, outDir, capture, faults, holdsOverlay, webUrl }) {
   const url = page.url()
   const resting = { ...page.viewportSize(), scheme: 'light', fontSize: 16 }
   const scroll = await page.evaluate(() => [scrollX, scrollY])
@@ -563,7 +572,8 @@ export async function sweepCapture({ page, cdp, settle, outDir, capture, faults,
   await applyConfig(page, cdp, settle, resting)
   await page.evaluate(([x, y]) => scrollTo(x, y), scroll)
   await page.evaluate(() => document.querySelectorAll('[aria-expanded=true]').forEach((el) => el.setAttribute('data-sweep-expanded', '')))
-  for (const [index, measured] of (await page.evaluate(markFocusRingFaults, { insideOverlay: Boolean(holdsOverlay), known: knownMissingRings })).entries()) {
+  const focusRingFaults = ownsPage(url, webUrl) ? await page.evaluate(markFocusRingFaults, { insideOverlay: Boolean(holdsOverlay), known: knownMissingRings }) : []
+  for (const [index, measured] of focusRingFaults.entries()) {
     const fault = recordFault(faults, measured, { at: capture, url, config: resting })
     if (fault) await screenshotOf(page, `[data-sweep-fault~="${index}"]`, path.join(outDir, fault.screenshot), { scroll: !holdsOverlay })
   }

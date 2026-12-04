@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, before, test } from 'node:test'
-import { knownMissingRings, markFocusRingFaults, markLayoutFaults, sweepFocus, trackLastFocused } from './sweep.mjs'
+import { knownMissingRings, markFocusRingFaults, markLayoutFaults, ownsPage, sweepFocus, trackLastFocused } from './sweep.mjs'
 
 const requireFromFrontend = createRequire(new URL('../../../../frontend/package.json', import.meta.url))
 const { chromium } = requireFromFrontend('@playwright/test')
@@ -376,6 +376,16 @@ const shownRings = [
   { name: 'a button that the Tab key does not reach', html: '<button tabindex="-1" style="outline:none">Save</button>' },
   { name: 'a disabled button', html: '<button disabled style="outline:none">Save</button>' },
   { name: 'a hidden button', html: '<button style="outline:none;display:none">Save</button>' },
+  { name: 'a ring that React Aria shows only after a key, when the last input was a click', html: `<style>button{outline:none}[data-focus-visible]{${ring}}</style>
+    <script>
+      let keyboard = false
+      document.addEventListener('keydown', () => { keyboard = true }, true)
+      document.addEventListener('pointerdown', () => { keyboard = false }, true)
+      document.addEventListener('focusin', (event) => { if (keyboard) event.target.setAttribute('data-focus-visible', '') })
+      document.addEventListener('focusout', (event) => event.target.removeAttribute('data-focus-visible'))
+      document.dispatchEvent(new PointerEvent('pointerdown'))
+    </script>
+    <button>Save</button>` },
   { name: 'a known missing ring: the command input', html: '<input data-slot="command-input" aria-label="Save" style="outline:none">' },
   { name: 'a button outside the open overlay', html: '<button style="outline:none">Save</button><div role="dialog"><button>Close</button></div>', insideOverlay: true },
 ]
@@ -390,3 +400,30 @@ test('gives the focus back to no element and keeps no transition off after the f
   await focusRingFaultsOf(`<style>button{transition:color 1s}</style><button>Save</button>`)
   assert.deepEqual(await page.evaluate(() => [document.activeElement === document.body, getComputedStyle(document.querySelector('button')).transitionDuration]), [true, '1s'])
 })
+
+test('turns off the transitions with no style element, which a Content Security Policy can refuse', async () => {
+  const refusals = []
+  const listen = (message) => {
+    if (message.type() === 'error') refusals.push(message.text())
+  }
+  page.on('console', listen)
+  try {
+    await page.setContent(`<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="style-src 'none'"></head><body><button>Save</button></body></html>`)
+    assert.deepEqual(await page.evaluate(markFocusRingFaults, { insideOverlay: false, known: knownMissingRings }), [])
+    assert.deepEqual(refusals, [])
+  } finally {
+    page.off('console', listen)
+  }
+})
+
+const web = 'https://localhost:5173'
+for (const url of [`${web}/`, `${web}/users/1`]) {
+  test(`checks the focus rings of ${url}, a page of the app`, () => {
+    assert.equal(ownsPage(url, web), true)
+  })
+}
+for (const url of ['http://localhost:8180/realms/app/protocol/openid-connect/auth', `${web}/backwave`, `${web}/backwave/queues`]) {
+  test(`does not check the focus rings of ${url}, a page that the app does not make`, () => {
+    assert.equal(ownsPage(url, web), false)
+  })
+}

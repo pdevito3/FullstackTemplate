@@ -6,11 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Shouldly;
 
-/// <summary>
-/// The cleanup runs each <c>Auth:DPoP:CleanupInterval</c>, and most runs have no row to delete. Only a run that
-/// deletes rows or fails sends a trace. The exporter also gets the spans of the tests that run at the same time, so
-/// each test reads only the spans of the cleanup. No other test writes the replay cache.
-/// </summary>
 [NotInParallel(nameof(DPoPReplayCacheCleanupTelemetryTests))]
 public sealed class DPoPReplayCacheCleanupTelemetryTests : TestBase
 {
@@ -22,7 +17,6 @@ public sealed class DPoPReplayCacheCleanupTelemetryTests : TestBase
     public async Task a_run_with_no_row_to_delete_exports_no_span()
     {
         // Arrange
-        // No row of the replay cache expired before 1980
         var cleanup = CleanupAt(Services.GetRequiredService<IServiceScopeFactory>(),
             new FixedClock(new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero)));
 
@@ -38,7 +32,6 @@ public sealed class DPoPReplayCacheCleanupTelemetryTests : TestBase
     public async Task a_run_that_deletes_rows_is_one_trace_with_its_commands()
     {
         // Arrange
-        // The row expires after the real time, so the cleanup that the server runs on its timer cannot delete it first
         var now = DateTimeOffset.UtcNow;
         await using (var scope = Services.CreateAsyncScope())
         {

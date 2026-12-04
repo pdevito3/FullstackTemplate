@@ -28,8 +28,7 @@ public static class Telemetry
 
     /// <summary>
     /// The version of the build: the informational version, which <c>-p:Version</c> sets. The SDK adds the commit
-    /// after a <c>+</c> when it builds from a git checkout. The resource attribute <c>service.version</c> reads it, so
-    /// each span, metric, and log names the build that wrote it. The assembly version is <c>1.0.0.0</c> in each build.
+    /// after a <c>+</c> when it builds from a git checkout.
     /// </summary>
     public static string ServiceVersion { get; } =
         typeof(Telemetry).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";

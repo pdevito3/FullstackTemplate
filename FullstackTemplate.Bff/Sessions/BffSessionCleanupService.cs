@@ -47,8 +47,8 @@ public sealed class BffSessionCleanupService(
 
     /// <summary>
     /// Deletes all the BFF sessions that ended before now, and returns their number. Also deletes the expired rows
-    /// of the replay cache of the logout tokens. A run with no row to delete sends no span, because most runs are
-    /// such runs. A run that deletes rows or fails is one <c>bff.sessions.cleanup</c> trace.
+    /// of the replay cache of the logout tokens. A run with no row to delete sends no span. A run that deletes rows
+    /// or fails is one <c>bff.sessions.cleanup</c> trace.
     /// </summary>
     public async Task<int> CleanupAsync(CancellationToken cancellationToken)
     {
@@ -62,7 +62,6 @@ public sealed class BffSessionCleanupService(
             var replayCache = scope.ServiceProvider.GetRequiredService<LogoutTokenReplayCache>();
             var now = timeProvider.GetUtcNow();
 
-            // No activity is current, so the Npgsql command filter sends no span for the check
             if (!await store.HasEndedAsync(now, cancellationToken) && !await replayCache.HasExpiredAsync(now, cancellationToken))
                 return 0;
 

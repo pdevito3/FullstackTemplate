@@ -254,8 +254,8 @@ public sealed class DPoPReplayCacheCleanupService(
     }
 
     /// <summary>
-    /// Deletes all the rows that expired, and returns their number. A run with no row to delete sends no span,
-    /// because most runs are such runs. A run that deletes rows or fails is one <c>dpop.replay_cache.cleanup</c> trace.
+    /// Deletes all the rows that expired, and returns their number. A run with no row to delete sends no span. A run
+    /// that deletes rows or fails is one <c>dpop.replay_cache.cleanup</c> trace.
     /// </summary>
     public async Task<int> CleanupAsync(CancellationToken cancellationToken)
     {
@@ -266,14 +266,12 @@ public sealed class DPoPReplayCacheCleanupService(
             var cache = scope.ServiceProvider.GetRequiredService<IDPoPReplayCache>();
             var now = timeProvider.GetUtcNow();
 
-            // The check goes through MediatR, which starts a span for each request
             using (SuppressInstrumentationScope.Begin())
             {
                 if (!await cache.HasExpiredAsync(now, cancellationToken))
                     return 0;
             }
 
-            // The cleanup has no request, so it starts its own trace.
             trace = Telemetry.TraceRoot([], "dpop.replay_cache.cleanup");
             var total = 0;
             int deleted;

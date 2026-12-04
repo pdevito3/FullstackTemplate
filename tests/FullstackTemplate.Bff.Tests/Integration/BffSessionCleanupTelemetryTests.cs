@@ -9,12 +9,8 @@ using Npgsql;
 using OpenTelemetry.Trace;
 using Shouldly;
 
-/// <summary>
-/// The cleanup runs each <c>Bff:Session:CleanupInterval</c>, and most runs have no row to delete. Only a run that
-/// deletes rows or fails sends a trace. Each test has its own BFF with an exporter. The tracer of each BFF listens to
-/// the sources of the whole process, so the exporter also gets the spans of the tests that run at the same time, and
-/// each test reads only the spans of the cleanup.
-/// </summary>
+// The tracer of each BFF listens to the sources of the whole process, so the exporter also gets the spans of the
+// tests that run at the same time.
 [NotInParallel(BffSessionStoreContractTests.EndedRowDeletes)]
 public sealed class BffSessionCleanupTelemetryTests
 {
@@ -27,7 +23,6 @@ public sealed class BffSessionCleanupTelemetryTests
     {
         // Arrange
         await using var app = Start();
-        // No row of another test ended before 1980
         var cleanup = CleanupAt(app, new TestClock(new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero)));
         var before = Exported().Count;
 

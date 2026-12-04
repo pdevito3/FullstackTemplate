@@ -13,7 +13,7 @@ using MediatR;
 /// <para>
 /// The class has no constraint on <typeparamref name="TRequest"/>. With a constraint, the DI container tries the type
 /// for each request type and catches an <see cref="ArgumentException"/> and a <see cref="TypeLoadException"/> for each
-/// one that does not fit, so <c>dotnet.exceptions</c> counted them.
+/// one that does not fit, so <c>dotnet.exceptions</c> counts them.
 /// </para>
 /// </summary>
 public sealed class RaceRetryBehavior<TRequest, TResponse>(AppDbContext dbContext, TimeProvider timeProvider)

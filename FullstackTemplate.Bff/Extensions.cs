@@ -91,8 +91,7 @@ public static class Extensions
                                 activity.SetTag("http.route", request.Path.Value);
                             }
                         };
-                        // A response of the SPA that succeeded has no child span, so it goes to no exporter. The
-                        // exporters skip a span with no Recorded flag.
+                        // The exporters skip a span with no Recorded flag.
                         opts.EnrichWithHttpResponse = (activity, response) =>
                         {
                             if (activity.Status != ActivityStatusCode.Error && SpaResponse.Succeeded(response.HttpContext))

@@ -10,10 +10,6 @@ using OpenTelemetry.Trace;
 using Serilog.Events;
 using Shouldly;
 
-/// <summary>
-/// A response of the SPA that succeeded writes no request log at Information and exports no span. Each other request
-/// keeps both.
-/// </summary>
 public sealed class SpaResponseTelemetryTests : IDisposable
 {
     private static readonly Lazy<string> WebRoot = new(() =>
@@ -129,10 +125,7 @@ public sealed class SpaResponseTelemetryTests : IDisposable
         await ShouldBeLoggedAndExportedAsync(marker);
     }
 
-    /// <summary>
-    /// A BFF with an in-memory exporter. A published BFF has no <c>services:webfrontend</c> and serves the SPA from a
-    /// web root. The stop watch starts after the host, so it sees each span stop after the exporter of the host did.
-    /// </summary>
+    // The stop watch starts after the host, so it sees each span stop after the exporter of the host did.
     private BffApp Start(bool published)
     {
         var app = BffApp.StartAnotherInstance(

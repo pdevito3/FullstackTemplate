@@ -64,9 +64,9 @@ export default async ({ page, step, capture, expect, login }) => {
   })
 
   const homeLink = page.getByRole('main').getByRole('link', { name: 'Go to the home page' })
-  await step('the page names the new tenant, and the focus is on Go to the home page', async () => {
+  await step('the page names the new tenant, and the focus is on the page heading', async () => {
     await expect(page.getByText(`You started ${started.tenant.name}. You are its admin`, { exact: false })).toBeVisible()
-    await expect(homeLink).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Start a tenant', level: 1 })).toBeFocused()
   })
   await capture('started')
 

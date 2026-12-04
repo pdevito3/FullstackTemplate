@@ -835,6 +835,16 @@ const queryKitTextRules = [{
   message: 'Do not write a QueryKit contains filter by hand. A quote or a backslash in the text breaks it. Use containsText(field, text) from @/lib/querykit-text.',
 }]
 
+// .agents/skills/frontend-feature/SKILL.md: a table has a name, and a page does not move the focus when it opens.
+const tableLabelRules = [{
+  selector: "JSXOpeningElement[name.name='Table']:not(:has(JSXAttribute[name.name=/^aria-label(ledby)?$/]))",
+  message: 'Give the table a name with aria-label, such as <Table aria-label="Users">. A screen reader reads the name when the user moves to the table.',
+}]
+const autoFocusRules = [{
+  selector: "JSXAttribute[name.name='autoFocus']:not(JSXElement[openingElement.name.name=/(Dialog|Drawer|Sheet|Popover)/] JSXAttribute)",
+  message: 'Do not move the focus when a page opens. The root layout moves the focus to the heading of the page, so a screen reader starts at the top. Use autoFocus only for a field in a dialog.',
+}]
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -859,6 +869,8 @@ export const spaChecksPlugin = {
     'variants': restrictedSyntax,
     'variant-imports': restrictedSyntax,
     'querykit-text': restrictedSyntax,
+    'table-label': restrictedSyntax,
+    'no-autofocus': restrictedSyntax,
   },
 }
 
@@ -984,6 +996,15 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/lib/querykit-text.ts', 'src/components/filter-builder/**', 'src/**/*.test.{ts,tsx}'],
     rules: { 'spa/querykit-text': ['error', ...queryKitTextRules] },
+  },
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/components/ui/**', 'src/**/*.test.tsx'],
+    rules: { 'spa/table-label': ['error', ...tableLabelRules] },
+  },
+  {
+    files: ['src/routes/**/*.tsx'],
+    rules: { 'spa/no-autofocus': ['error', ...autoFocusRules] },
   },
   {
     files: ['src/components/ui/*-variants.ts'],

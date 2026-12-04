@@ -1,4 +1,8 @@
+import { useRef } from 'react'
+import type { RefObject } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+
+import type { InitiateUserAndTenantDto } from '@/api/generated/models/types/initiate-user-and-tenant-dto'
 
 import { Button } from '@/components/ui/button'
 import { buttonVariants } from '@/components/ui/button-variants'
@@ -15,19 +19,33 @@ export const Route = createFileRoute('/start-tenant')({
 })
 
 function StartTenantPage() {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-8">
-      <PageHeading>Start a tenant</PageHeading>
+      <PageHeading ref={headingRef}>Start a tenant</PageHeading>
       <div className="mt-6">
-        <StartTenantContent />
+        <StartTenantContent headingRef={headingRef} />
       </div>
     </div>
   )
 }
 
-function StartTenantContent() {
+interface StartTenantContentProps {
+  headingRef: RefObject<HTMLHeadingElement | null>
+}
+
+function StartTenantContent({ headingRef }: StartTenantContentProps) {
   const membership = useMembership()
   const startTenant = useStartTenant()
+
+  const handleStart = async (body: InitiateUserAndTenantDto) => {
+    const started = await startTenant.mutateAsync(body)
+    // The message of the start replaces the form, so the focus must not fall to the body.
+    headingRef.current?.focus()
+
+    return started
+  }
 
   // Check this before 'loading': a start invalidates the membership, and the load must not replace the success message.
   if (startTenant.data) {
@@ -36,8 +54,7 @@ function StartTenantContent() {
         <p className="min-w-0 wrap-anywhere">
           You started {startTenant.data.tenant.name}. You are its admin, and you can now add the other users.
         </p>
-        {/* The submitted form unmounts, so the focus moves here and not to the body. */}
-        <Link to="/" autoFocus className={buttonVariants()}>Go to the home page</Link>
+        <Link to="/" className={buttonVariants()}>Go to the home page</Link>
       </div>
     )
   }
@@ -70,7 +87,7 @@ function StartTenantContent() {
         You are not a member of a tenant yet. Start one to use the app. You become its admin, and you can then add the
         other users.
       </p>
-      <StartTenantForm profile={membership.profile} onStart={startTenant.mutateAsync} />
+      <StartTenantForm profile={membership.profile} onStart={handleStart} />
     </div>
   )
 }

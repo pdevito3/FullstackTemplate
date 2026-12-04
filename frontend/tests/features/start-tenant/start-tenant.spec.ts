@@ -28,7 +28,7 @@ test.describe('a signed-in user with no tenant', () => {
       role: 'Admin',
     })
     await expect(start.at.started('Acme')).toBeVisible()
-    await expect(start.at.homeLink).toBeFocused()
+    await expect(start.at.heading).toBeFocused()
 
     await start.goHome()
 

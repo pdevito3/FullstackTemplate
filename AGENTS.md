@@ -33,10 +33,11 @@ To add a Server feature, use the `backend-feature` skill. To add the SPA pages o
 
 The `aspire-cli` skill gives the commands to start, wait for, inspect, restart, and stop the stack.
 
-1. Before you make changes, start the stack and make sure that all resources are healthy.
+1. Some changes need the running app: an endpoint, a page, the AppHost, or a bug that you reproduce end to end. For these changes, start the stack before you make changes. Make sure that all resources are healthy. A change that unit tests prove needs no stack.
 2. If you change `AppHost.cs`, restart the stack. Other code changes hot-reload.
 3. If a resource fails, read its logs and traces before you change code. The `aspire-telemetry` skill gives the commands.
 4. To run C# in the live server (inspect DI or data, send a MediatR request, patch a method), use the `csharprepl` skill.
+5. When you finish, stop the stack that you started.
 
 ## Build and test
 

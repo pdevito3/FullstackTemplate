@@ -44,6 +44,7 @@ public partial class BannedApiSuppressionTests
         "FullstackTemplate.Server/Domain/ObjectDeletes/NamedStorageKeys.cs",
         "FullstackTemplate.Server/Domain/ObjectDeletes/ObjectSweepSchedule.cs",
         "FullstackTemplate.Server/Domain/Tenants/TenantScope.cs",
+        "FullstackTemplate.Server/Domain/TimeZones/TimeZoneId.cs",
         "FullstackTemplate.Server/Domain/Users/Features/AddUser/AddUser.cs",
         "FullstackTemplate.Server/Resources/Entrypoints/Http/EndpointDiscovery.cs",
         "FullstackTemplate.Server/Resources/Entrypoints/Http/OpenApi/FixedNamesTransformer.cs",

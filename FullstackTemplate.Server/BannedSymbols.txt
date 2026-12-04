@@ -264,3 +264,10 @@ M:Microsoft.AspNetCore.Http.TypedResults.Json``1(``0,System.Text.Json.JsonSerial
 // manage them. Only TenantScope, the tenant query filter, AppDbContext.InTenantScopeAsync, and the code that picks the
 // tenant of a new row read it, and they suppress this ban.
 P:FullstackTemplate.Server.Domain.Tenants.TenantScope.IncludesAllTenants;The tenant scope is not an access decision. Use Caller.ManagesAllTenants or Caller.RequireManagesAllTenants().
+// The clock of the machine and the UTC date are not the date of the user. From 00:00 UTC to local midnight in the
+// Americas, the UTC date is one day after the local date. Take the time from the TimeProvider, and today from a zone.
+// Only TimeZoneId.ToLocal suppresses these bans.
+P:System.DateTime.Today;Take today with ZonedDate.TodayAt(zone, now). The date of the machine is not the date of the user.
+P:System.DateTime.Now;Take the time from the TimeProvider (GetUtcNow), and today with ZonedDate.TodayAt(zone, now).
+P:System.DateTimeOffset.Now;Take the time from the TimeProvider (GetUtcNow), and today with ZonedDate.TodayAt(zone, now).
+M:System.DateOnly.FromDateTime(System.DateTime);Take today with ZonedDate.TodayAt(zone, now). The UTC date is not the local date.

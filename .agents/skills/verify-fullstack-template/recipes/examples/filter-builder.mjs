@@ -2,7 +2,7 @@
 export default async ({ page, step, capture, settle, expect, login }) => {
   // The card titled QueryKit String shows the generated string in a monospace block.
   const queryKitCard = page.locator('[data-slot="card"]').filter({ hasText: 'QueryKit String' })
-  const queryKit = queryKitCard.locator('.font-mono')
+  const queryKit = page.getByRole('status', { name: 'QueryKit string' })
   // A filter badge has its property, operator, and value in separate spans, so match with a pattern.
   const badge = (pattern) => page.locator('[data-slot="badge"]').filter({ hasText: pattern })
   const paulBadge = badge(/First Name\s*\|\s*Contains\s*\|\s*Paul/)
@@ -142,7 +142,7 @@ export default async ({ page, step, capture, settle, expect, login }) => {
     // so click its visible label as a user does.
     for (const value of ['Bug', 'Urgent']) {
       const checkbox = page.getByRole('checkbox', { name: `Select filter: Labels | Has | ${value}` })
-      await checkbox.locator('xpath=ancestor::label').click()
+      await page.locator('[data-slot="checkbox"]').filter({ has: checkbox }).click()
       await expect(checkbox).toBeChecked()
     }
     await capture('grouping-selection')

@@ -9,7 +9,7 @@
 // --keep-data skips the copy and the restore, so the rows of the recipe stay for a look at them.
 //
 // A recipe is an ES module with a default export:
-//   export default async ({ page, context, stack, expect, step, capture, settle, login, logout, waitForIdp }) => { ... }
+//   export default async ({ page, context, stack, expect, step, capture, settle, login, signIn, logout, waitForIdp }) => { ... }
 //
 // Evidence goes to artifacts/verify/<RUN_ID>/<label>/ (label defaults to the recipe file name):
 //   steps.log      each step with ok/FAIL and its duration
@@ -232,6 +232,16 @@ async function capture(name, { fullPage = true, sweep: sweepPage = true } = {}) 
 //   DuendeDemo: bob (Bob Smith), alice (Alice Smith). The password is the user name.
 async function login(user) {
   if (page.url() === 'about:blank') await page.goto('/', { waitUntil: 'commit' })
+  await signIn(user)
+  await page.waitForURL((u) => u.origin === new URL(stack.urls.web).origin, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible({ timeout: 15_000 })
+  const claims = await page.evaluate(async () => (await fetch('/bff/user', { headers: { 'X-CSRF': '1' } })).json())
+  const name = claims.find((c) => c.type === 'name')?.value
+  if (!name) throw new Error(`The BFF session of ${stack.authProvider} has no name claim.`)
+  return { name }
+}
+
+async function signIn(user) {
   switch (stack.authProvider.toLowerCase()) {
     case 'zerofactor':
       await signInAtZeroFactor(user ?? 'admin@example.com')
@@ -240,14 +250,8 @@ async function login(user) {
       await signInAtDuendeDemo(user ?? 'bob')
       break
     default:
-      throw new Error(`login() cannot sign in at ${stack.authProvider}. See frontend/e2e/idps/ for its login form.`)
+      throw new Error(`signIn() cannot sign in at ${stack.authProvider}. See frontend/e2e/idps/ for its login form.`)
   }
-  await page.waitForURL((u) => u.origin === new URL(stack.urls.web).origin, { waitUntil: 'domcontentloaded', timeout: 60_000 })
-  await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible({ timeout: 15_000 })
-  const claims = await page.evaluate(async () => (await fetch('/bff/user', { headers: { 'X-CSRF': '1' } })).json())
-  const name = claims.find((c) => c.type === 'name')?.value
-  if (!name) throw new Error(`The BFF session of ${stack.authProvider} has no name claim.`)
-  return { name }
 }
 
 // The 0factor login page lists the seeded users. A click on a user signs in.
@@ -296,7 +300,7 @@ let error = null
 let data = { restored: false, changes: {} }
 try {
   const recipe = await import(pathToFileURL(path.resolve(recipeArg)).href)
-  await recipe.default({ page, context, stack, expect, step, capture, settle, login, logout, waitForIdp })
+  await recipe.default({ page, context, stack, expect, step, capture, settle, login, signIn, logout, waitForIdp })
 } catch (e) {
   status = 'failed'
   error = e.message

@@ -93,9 +93,6 @@ Obey these rules:
 <!-- example:start -->
 - The test `a date filter of a place in another zone` in `filter-demo.spec.ts` checks the rule for the date filter of a page.
 <!-- example:end -->
-- Import `test` and `expect` from `@tests/support/fixtures`.
-- Use a role and a name for a selector. If the element has no role or name, give it one in the app.
-- Do not use `page.waitForTimeout`, `test.only`, or retries.
 - Do not add a default mock. An unmocked call must fail the test.
 - To prove that only N of an element show, read `count()` once. `toHaveCount` retries, and it can pass when an element closes.
 
@@ -125,8 +122,6 @@ pnpm test:e2e
 ```
 
 If you changed the BFF, the AppHost, or the login code, also run `pnpm test:e2e:stack` against a running stack.
-
-For a .NET test, mark the parts with `// Arrange`, `// Act`, and `// Assert` (`docs/backend.md`, section "Tests"). `TestMarkerTests` fails on each test without them.
 
 If the change adds a command that runs again, takes a lock, or checks a rule over other rows, add a race test.
 

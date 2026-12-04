@@ -794,6 +794,31 @@ const libraryImports = {
   ],
 }
 
+const guardedRules = /^(react-hooks|anti-slop)\//
+const noGuardDisableRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      disable: 'Do not turn off {{rule}}. Correct the cause of the error. For react-hooks/exhaustive-deps, give the effect each value that it reads, or move the work out of the effect (docs/frontend/client-state.md, "Effects").',
+    },
+  },
+  create(context) {
+    return {
+      Program() {
+        for (const comment of context.sourceCode.getAllComments()) {
+          const directive = /^\s*eslint-disable(?:-next-line|-line)?(?:\s+([^]*?))?(?:\s+--[^]*)?\s*$/.exec(comment.value)
+          if (!directive)
+            continue
+          const rules = directive[1]?.split(',').map((rule) => rule.trim()).filter(Boolean) ?? []
+          for (const rule of rules.length === 0 ? ['all rules'] : rules.filter((name) => guardedRules.test(name)))
+            context.report({ loc: comment.loc, messageId: 'disable', data: { rule: rule === 'all rules' ? 'all rules' : `the rule ${rule}` } })
+        }
+      },
+    }
+  },
+}
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -814,12 +839,20 @@ export const spaChecksPlugin = {
     'date-strings': restrictedSyntax,
     'test-today': restrictedSyntax,
     'library-imports': restrictedImports,
+    'no-guard-disable': noGuardDisableRule,
   },
 }
 
 export default tseslint.config(
   // Kubb writes src/api/generated (and one sibling folder for each other API version). Run `pnpm generate:api` to change it.
-  { ignores: ['dist', 'dist-functional', 'src/api/generated*', 'tools/eslint/anti-slop/**'] },
+  { ignores: ['dist', 'dist-functional', 'src/api/generated*', 'src/routeTree.gen.ts', 'tools/eslint/anti-slop/**'] },
+  {
+    // docs/frontend/client-state.md, "Effects": correct the cause of a react-hooks or an anti-slop error. Do not turn
+    // the rule off.
+    linterOptions: { reportUnusedDisableDirectives: 'error' },
+    plugins: { spa: spaChecksPlugin },
+    rules: { 'spa/no-guard-disable': 'error' },
+  },
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/lib/request-failure.ts', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
@@ -876,7 +909,6 @@ export default tseslint.config(
   },
   {
     files: ['**/*.{ts,tsx}'],
-    ignores: ['src/routeTree.gen.ts'],
     rules: { 'max-lines': ['error', 1000] },
   },
   {
@@ -886,7 +918,6 @@ export default tseslint.config(
   },
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/routeTree.gen.ts'],
     rules: {
       '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
       '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],

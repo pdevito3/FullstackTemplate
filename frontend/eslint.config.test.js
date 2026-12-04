@@ -2,7 +2,7 @@ import { ESLint, Linter } from 'eslint'
 import tseslint from 'typescript-eslint'
 import { describe, expect, it } from 'vitest'
 import antiSlop from './tools/eslint/anti-slop/index.ts'
-import { antiSlopRules, armWaitFirstRule, codeToWordsRules, lateWaitMessage, noPageActionRule, serverStatePlugin, stringSelectorMessage } from './eslint.config.js'
+import { antiSlopRules, armWaitFirstRule, codeToWordsRules, lateWaitMessage, noPageActionRule, serverStatePlugin, spaChecksPlugin, stringSelectorMessage } from './eslint.config.js'
 
 const pageAction = "import type { Page } from '@playwright/test'\nexport const save = (page: Page) => page.click('#save')\n"
 
@@ -545,4 +545,36 @@ describe('anti-slop rules', { timeout: 60_000 }, () => {
       expect(config.rules[rule]?.[0], rule).toBe(2)
   })
 
+})
+
+describe('spa/no-guard-disable', () => {
+  const disabledRules = (code) => new Linter({ configType: 'flat' })
+    .verify(code, [{ files: ['**/*.ts'], plugins: { spa: spaChecksPlugin }, rules: { 'spa/no-guard-disable': 'error' } }], 'src/plant.ts')
+    .filter((message) => message.ruleId === 'spa/no-guard-disable')
+    .map((message) => message.message.split('.')[0])
+
+  it('reports a disable of a react-hooks or an anti-slop rule, also in a list and with a reason', () => {
+    const code = `// eslint-disable-next-line react-hooks/exhaustive-deps
+const a = 1
+// eslint-disable-next-line no-console, anti-slop/no-object-parameters -- a reason
+const b = 2
+const c = 3 // eslint-disable-line react-hooks/rules-of-hooks
+`
+
+    expect(disabledRules(code)).toEqual([
+      'Do not turn off the rule react-hooks/exhaustive-deps',
+      'Do not turn off the rule anti-slop/no-object-parameters',
+      'Do not turn off the rule react-hooks/rules-of-hooks',
+    ])
+  })
+
+  it('reports a disable of all rules for the next line, and takes a disable of another rule', () => {
+    const code = `// eslint-disable-next-line
+const a = 1
+// eslint-disable-next-line no-restricted-syntax -- the label has no role
+const b = 2
+`
+
+    expect(disabledRules(code)).toEqual(['Do not turn off all rules'])
+  })
 })

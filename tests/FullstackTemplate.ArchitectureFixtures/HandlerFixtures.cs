@@ -67,3 +67,35 @@ public static class SetBeforeAGuardMethod
         }
     }
 }
+
+// StaleVersionCatchTests: a catch of StaleVersionException in an async method
+public static class CatchOfAStaleVersion
+{
+    public static async Task<int> Save(AppDbContext dbContext, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await dbContext.SaveChangesAsync(cancellationToken);
+        }
+        catch (FullstackTemplate.Server.Exceptions.StaleVersionException)
+        {
+            return 0;
+        }
+    }
+}
+
+// StaleVersionCatchTests: a filter that picks StaleVersionException
+public static class FilterOfAStaleVersion
+{
+    public static int Save(AppDbContext dbContext)
+    {
+        try
+        {
+            return dbContext.SaveChanges();
+        }
+        catch (Exception exception) when (exception is FullstackTemplate.Server.Exceptions.StaleVersionException)
+        {
+            return 0;
+        }
+    }
+}

@@ -54,7 +54,7 @@ public class McpTelemetryTests : TestBase
         span.GetTagItem("gen_ai.tool.name").ShouldBe("no_such_tool");
         span.GetTagItem("app.caller.kind").ShouldBe("delegated_agent");
         span.GetTagItem("error.type").ShouldBe(typeof(McpProtocolException).FullName);
-        ShouldHaveNoWarningOrErrorLog(parent.TraceId);
+        await ShouldHaveNoWarningOrErrorLogAsync(parent.TraceId, span.TraceId);
     }
 
     [Test]
@@ -93,7 +93,7 @@ public class McpTelemetryTests : TestBase
         span.GetTagItem("gen_ai.tool.name").ShouldBe("add_tenant");
         span.GetTagItem("app.caller.client_id").ShouldBe(TestingWebApplicationFactory.TelemetryMachineClientId);
         span.GetTagItem("error.type").ShouldBe("invalid_argument");
-        ShouldHaveNoWarningOrErrorLog(parent.TraceId);
+        await ShouldHaveNoWarningOrErrorLogAsync(parent.TraceId, span.TraceId);
     }
 
     [Test]
@@ -113,6 +113,29 @@ public class McpTelemetryTests : TestBase
         span.GetTagItem("gen_ai.tool.name").ShouldBe("add_tenant");
         span.GetTagItem("app.caller.client_id").ShouldBe(TestingWebApplicationFactory.TelemetryMachineClientId);
         span.GetTagItem("error.type").ShouldBeNull();
+    }
+
+    [Test]
+    [NotInParallel(nameof(TestingWebApplicationFactory.TelemetryMachineClientId))]
+    public async Task a_tool_call_that_succeeds_writes_its_request_log_and_no_log_of_the_mcp_sdk()
+    {
+        // Arrange
+        SignInAsTelemetryClient();
+        await using var client = await CreateMcpClientAsync();
+        using var parent = Telemetry.Source.StartActivity("test.parent").ShouldNotBeNull();
+
+        // Act
+        var result = await client.CallToolAsync("add_tenant", new Dictionary<string, object?> { ["name"] = $"Tenant {Guid.NewGuid()}" });
+
+        // Assert
+        parent.Stop();
+        result.IsError.ShouldNotBe(true);
+        var span = await McpSpanOfTelemetryClientAsync();
+        var logs = await LogsOfTheCallAsync(parent.TraceId, span.TraceId);
+        logs.Where(e => e.Properties.TryGetValue("SourceContext", out var source)
+                && source.ToString().Contains("ModelContextProtocol", StringComparison.Ordinal))
+            .Select(e => e.MessageTemplate.Text)
+            .ShouldBeEmpty();
     }
 
     private void SignInAsTelemetryClient()
@@ -159,16 +182,27 @@ public class McpTelemetryTests : TestBase
         }
     }
 
-    // The test server runs the MCP handler in the context of the test, so the logs of the call are in the trace of the
-    // parent.
-    private static void ShouldHaveNoWarningOrErrorLog(ActivityTraceId traceId)
+    // The MCP SDK logs in the trace that the client sends in the _meta of the call, which is the trace of the parent,
+    // and the request log is in the trace of the HTTP request. The check reads both.
+    private static async Task ShouldHaveNoWarningOrErrorLogAsync(ActivityTraceId parent, ActivityTraceId request)
     {
-        var logs = TestingWebApplicationFactory.Instance.CapturedLogs.InTrace(traceId);
-        logs.ShouldContain(e => e.Properties.ContainsKey("SourceContext")
-            && e.Properties["SourceContext"].ToString().Contains("ModelContextProtocol"),
-            "The trace has no logs of the MCP SDK, so the check for warnings proves nothing.");
+        var logs = await LogsOfTheCallAsync(parent, request);
         logs.Where(e => e.Level >= LogEventLevel.Warning)
             .Select(e => $"{e.Level}: {e.MessageTemplate.Text}")
             .ShouldBeEmpty();
+    }
+
+    // The request log is written when the request ends, which can be after the client has read the response.
+    private static async Task<List<LogEvent>> LogsOfTheCallAsync(ActivityTraceId parent, ActivityTraceId request)
+    {
+        var logs = TestingWebApplicationFactory.Instance.CapturedLogs;
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (!logs.InTrace(request).Any(e => e.MessageTemplate.Text.StartsWith("HTTP ", StringComparison.Ordinal)))
+        {
+            if (DateTime.UtcNow > deadline)
+                throw new ShouldAssertException("The trace has no request log, so the check of its logs proves nothing.");
+            await Task.Delay(50);
+        }
+        return [.. logs.InTrace(parent), .. logs.InTrace(request)];
     }
 }

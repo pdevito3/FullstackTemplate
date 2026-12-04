@@ -242,7 +242,7 @@ The Npgsql command filter exports a query span only when a recorded activity is 
 - Queries that run with no activity at all.
 - Queries under a request that the ASP.NET Core filter dropped, such as `/health`.
 
-As a result, background work that does queries, such as a hosted service, must start its own trace with `TraceRoot`. A BackWave job has the process span (see [Job spans](#job-spans)).
+As a result, background work that does queries, such as a hosted service, must start its own trace with `TraceRoot`. A BackWave job has the process span (see [Job spans](#job-spans)). A hosted service on a timer starts the trace only for a run that does work or fails, so an idle run sends no span (rule 9 of [feature-telemetry.md](backend/feature-telemetry.md#rules)).
 
 The BackWave job store opens its own connections, which have no command filter. Each poll of a job pump is a Client span with no parent, and each query of the store metrics is too. So the host samples with `ParentBasedSampler(new ParentlessClientSpanSampler())`. It drops a Client span with no parent, and it keeps each other span with no parent, such as a request, a job run, or a `TraceRoot`. A span with a parent follows its parent.
 

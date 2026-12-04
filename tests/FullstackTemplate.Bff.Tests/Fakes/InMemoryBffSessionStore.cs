@@ -59,6 +59,9 @@ public sealed class InMemoryBffSessionStore(TimeProvider timeProvider) : IBffSes
         }
     }
 
+    public Task<bool> HasEndedAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+        Task.FromResult(_rows.Values.Any(s => s.HasEnded(now)));
+
     private BffSessionWrite Write(string key, uint expectedVersion, Func<BffSession, BffSession> change)
     {
         lock (_writeLock)

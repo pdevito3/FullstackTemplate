@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using FullstackTemplate.Bff.BackChannel;
 using Microsoft.Extensions.Options;
+using OpenTelemetry;
 using Serilog;
 using ILogger = Serilog.ILogger;
 
@@ -47,19 +48,28 @@ public sealed class BffSessionCleanupService(
 
     /// <summary>
     /// Deletes all the BFF sessions that ended before now, and returns their number. Also deletes the expired rows
-    /// of the replay cache of the logout tokens.
+    /// of the replay cache of the logout tokens. A run with no row to delete sends no span, because most runs are
+    /// such runs. A run that deletes rows or fails is one <c>bff.sessions.cleanup</c> trace.
     /// </summary>
     public async Task<int> CleanupAsync(CancellationToken cancellationToken)
     {
         // The cleanup has no request, so it starts its own trace.
         Activity.Current = null;
-        using var activity = Telemetry.Source.StartActivity("bff.sessions.cleanup");
+        Activity? activity = null;
         try
         {
             await using var scope = scopeFactory.CreateAsyncScope();
             var store = scope.ServiceProvider.GetRequiredService<IBffSessionStore>();
+            var replayCache = scope.ServiceProvider.GetRequiredService<LogoutTokenReplayCache>();
             var now = timeProvider.GetUtcNow();
 
+            using (SuppressInstrumentationScope.Begin())
+            {
+                if (!await store.HasEndedAsync(now, cancellationToken) && !await replayCache.HasExpiredAsync(now, cancellationToken))
+                    return 0;
+            }
+
+            activity = Telemetry.Source.StartActivity("bff.sessions.cleanup");
             var total = await DeleteInBatchesAsync(async () =>
             {
                 var deleted = await store.DeleteEndedAsync(now, BatchSize, cancellationToken);
@@ -67,7 +77,6 @@ public sealed class BffSessionCleanupService(
                 return deleted;
             });
 
-            var replayCache = scope.ServiceProvider.GetRequiredService<LogoutTokenReplayCache>();
             var expiredLogoutTokens = await DeleteInBatchesAsync(() => replayCache.DeleteExpiredAsync(now, BatchSize, cancellationToken));
 
             activity?.SetTag("app.deleted_count", total);
@@ -78,10 +87,15 @@ public sealed class BffSessionCleanupService(
                 Logger.Here().Information("Deleted {Count} expired logout tokens from the replay cache", expiredLogoutTokens);
             return total;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
+            activity ??= Telemetry.Source.StartActivity("bff.sessions.cleanup");
             Telemetry.RecordError(activity, ex);
             throw;
+        }
+        finally
+        {
+            activity?.Dispose();
         }
     }
 

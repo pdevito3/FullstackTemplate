@@ -476,6 +476,9 @@ public class BffSessionTests
 
         public Task<int> DeleteEndedAsync(DateTimeOffset now, int batchSize, CancellationToken cancellationToken) =>
             inner.DeleteEndedAsync(now, batchSize, cancellationToken);
+
+        public Task<bool> HasEndedAsync(DateTimeOffset now, CancellationToken cancellationToken) =>
+            inner.HasEndedAsync(now, cancellationToken);
     }
 
     private static List<string> ChunkCookieNames(CookieContainer cookies) =>

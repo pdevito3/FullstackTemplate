@@ -64,8 +64,7 @@ export function usersPage(page: Page) {
       for (const role of roles) {
         const checkbox = at.roleCheckbox(role)
         const wasChecked = await checkbox.isChecked()
-        // The label holds the box that the user sees. React Aria hides the input under it.
-        await checkbox.locator('xpath=ancestor::label').click()
+        await at.roleCheckboxLabel(role).click()
         await expect(checkbox).toBeChecked({ checked: !wasChecked })
       }
     },

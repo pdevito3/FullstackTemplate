@@ -614,11 +614,35 @@ const toastCountRules = [{
   message: 'toHaveCount retries, so it passes when a toast closes. To prove that only N toasts show, wait for the toast with toBeVisible, then read the count once: `expect(await at.toasts.count()).toBe(N)`.',
 }]
 
+// docs/frontend/testing.md, sections "Locators, tasks, and specs", "Selectors", "Builders", and the login.
+const testSelectorRules = [{
+  selector: "CallExpression[callee.property.name='locator'] > :matches(Literal, TemplateLiteral).arguments:first-child:not([value=/^(\\[(data-[a-z-]+=\"[^\"]*\"|aria-current)\\])+$/])",
+  message: 'Do not find an element by a CSS class, a tag, a tag chain, or an XPath. Find it by its role and name with getByRole, or by getByLabel. If the element has no role or name, give it one in the app. An attribute selector such as [data-slot="card-title"] or [aria-current] is the last choice.',
+}]
+const taskSelectorRules = [{
+  selector: 'CallExpression[callee.property.name=/^(locator|frameLocator|getBy(Role|Text|Label|Placeholder|AltText|Title|TestId))$/]',
+  message: 'A task does not know a selector. Move the selector to the *.locators.ts file of the feature, and read it through `at`.',
+}]
+const loginUrlRules = [{
+  selector: "CallExpression[callee.property.name='waitForURL'] :matches(Literal[value=/bff\\u002Flogin/], Literal[regex.pattern=/bff.*login/], TemplateElement[value.raw=/bff\\u002Flogin/])",
+  message: 'Do not wait for the URL of the login. In a development build React StrictMode starts the login twice, and the first navigation can abort. Wait for the answer of /bff/login: call openAndWaitForLogin(page, url) from @tests/support/answers, or see submitAndGoToLogin in tests/features/invites/invites.tasks.ts.',
+}]
+const builderImportRules = {
+  paths: ['@playwright/test', 'vitest', '@tests/support/fixtures'].map((name) => ({
+    name,
+    message: 'A builder imports nothing from Playwright or Vitest. It makes test data only, so the unit tests and the functional tests can both use it. Take the types from the generated client.',
+  })),
+}
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
     'dto-types': restrictedSyntax,
     'toast-count': restrictedSyntax,
+    'test-selectors': restrictedSyntax,
+    'task-selectors': restrictedSyntax,
+    'login-url': restrictedSyntax,
+    'builder-imports': restrictedImports,
   },
 }
 
@@ -726,6 +750,8 @@ export default tseslint.config(
   {
     files: ['tests/**/*.ts'],
     rules: {
+      'spa/test-selectors': ['error', ...testSelectorRules],
+      'spa/login-url': ['error', ...loginUrlRules],
       'playwright/no-page-action': ['error', stringSelectorMessage],
       'no-restricted-syntax': ['error', ...testFileRules],
     },
@@ -736,6 +762,14 @@ export default tseslint.config(
       'playwright/no-page-action': ['error', stackSelectorMessage],
       'no-restricted-syntax': ['error', ...externalPageFileRules],
     },
+  },
+  {
+    files: ['tests/**/*.tasks.ts'],
+    rules: { 'spa/task-selectors': ['error', ...taskSelectorRules] },
+  },
+  {
+    files: ['tests/support/builders/**/*.ts'],
+    rules: { 'spa/builder-imports': ['error', builderImportRules] },
   },
   {
     files: ['tests/**/*.spec.ts'],

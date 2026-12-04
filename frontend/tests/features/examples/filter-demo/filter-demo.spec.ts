@@ -668,7 +668,7 @@ test.describe('the filter builder after the focused button goes away', () => {
     await demo.at.toolbarButton('Group Filters').click()
 
     for (const value of ['Bug', 'Urgent']) {
-      await demo.select(demo.at.selectFilter(`Labels | Has | ${value}`))
+      await demo.at.selectFilterLabel(`Labels | Has | ${value}`).click()
     }
 
     await demo.at.groupSelected.focus()
@@ -845,7 +845,7 @@ test.describe('a filter group with one short filter on a desktop', () => {
     await demo.at.toolbarButton('Group Filters').click()
 
     for (const value of ['Bug', 'Urgent']) {
-      await demo.select(demo.at.selectFilter(`Labels | Has | ${value}`))
+      await demo.at.selectFilterLabel(`Labels | Has | ${value}`).click()
     }
 
     await demo.at.groupSelected.click()
@@ -883,7 +883,7 @@ test.describe('the badge of a date filter', () => {
 
     await demo.typeDate('Due Date', 'Start date', '11032026')
     await demo.typeDate('Due Date', 'End date', '11202026')
-    await demo.select(demo.at.option('Due Date', 'Exclude date range'))
+    await demo.at.optionLabel('Due Date', 'Exclude date range').click()
     await demo.at.addFilter('Due Date').click()
 
     await expect(demo.at.editFilterNamed('Due Date | Not between | Nov 3, 2026 - Nov 20, 2026')).toBeVisible()
@@ -934,7 +934,7 @@ test.describe('Exclude dates of a date filter', () => {
     await demo.open()
     await demo.chooseProperty('Updated Date')
 
-    await demo.select(demo.at.option('Updated Date', 'Exclude dates'))
+    await demo.at.optionLabel('Updated Date', 'Exclude dates').click()
     await demo.at.button('Updated Date', 'Before').click()
     await demo.typeDate('Updated Date', 'Date', '11192026')
     await demo.at.addFilter('Updated Date').click()

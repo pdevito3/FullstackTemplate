@@ -11,7 +11,9 @@ using Shouldly;
 
 /// <summary>
 /// The cleanup runs each <c>Bff:Session:CleanupInterval</c>, and most runs have no row to delete. Only a run that
-/// deletes rows or fails sends a trace. Each test has its own BFF, so its exporter has only the spans of that BFF.
+/// deletes rows or fails sends a trace. Each test has its own BFF with an exporter. The tracer of each BFF listens to
+/// the sources of the whole process, so the exporter also gets the spans of the tests that run at the same time, and
+/// each test reads only the spans of the cleanup.
 /// </summary>
 [NotInParallel(BffSessionStoreContractTests.EndedRowDeletes)]
 public sealed class BffSessionCleanupTelemetryTests
@@ -34,7 +36,12 @@ public sealed class BffSessionCleanupTelemetryTests
 
         // Assert
         deleted.ShouldBe(0);
-        Exported().Skip(before).Select(span => span.DisplayName).ShouldBeEmpty();
+        Exported().Skip(before)
+            .Where(span => span.DisplayName == CleanupSpan || span.TagObjects.Any(tag => tag.Value is string text
+                && (text.Contains("bff_sessions.has_ended", StringComparison.Ordinal)
+                    || text.Contains("bff_used_logout_tokens.has_expired", StringComparison.Ordinal))))
+            .Select(span => span.DisplayName)
+            .ShouldBeEmpty();
     }
 
     [Test]
@@ -56,7 +63,6 @@ public sealed class BffSessionCleanupTelemetryTests
         var root = spans.Where(span => span.DisplayName == CleanupSpan).ShouldHaveSingleItem();
         root.ParentSpanId.ShouldBe(default);
         root.GetTagItem("app.deleted_count").ShouldBe(deleted);
-        spans.ShouldAllBe(span => span.TraceId == root.TraceId);
         spans.ShouldContain(span => span.Source.Name == "Npgsql" && span.ParentSpanId == root.SpanId);
     }
 

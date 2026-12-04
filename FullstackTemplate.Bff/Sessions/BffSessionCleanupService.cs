@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using FullstackTemplate.Bff.BackChannel;
 using Microsoft.Extensions.Options;
-using OpenTelemetry;
 using Serilog;
 using ILogger = Serilog.ILogger;
 
@@ -63,11 +62,9 @@ public sealed class BffSessionCleanupService(
             var replayCache = scope.ServiceProvider.GetRequiredService<LogoutTokenReplayCache>();
             var now = timeProvider.GetUtcNow();
 
-            using (SuppressInstrumentationScope.Begin())
-            {
-                if (!await store.HasEndedAsync(now, cancellationToken) && !await replayCache.HasExpiredAsync(now, cancellationToken))
-                    return 0;
-            }
+            // No activity is current, so the Npgsql command filter sends no span for the check
+            if (!await store.HasEndedAsync(now, cancellationToken) && !await replayCache.HasExpiredAsync(now, cancellationToken))
+                return 0;
 
             activity = Telemetry.Source.StartActivity("bff.sessions.cleanup");
             var total = await DeleteInBatchesAsync(async () =>

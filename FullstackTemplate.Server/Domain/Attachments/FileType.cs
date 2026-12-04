@@ -61,6 +61,9 @@ public sealed class FileType
     /// </summary>
     public bool CanPreview { get; }
 
+    /// <summary>The first bytes of each file of this type. A null byte can have any value.</summary>
+    internal IReadOnlyList<byte?[]> Signatures => _signatures;
+
     public string ExtensionMismatchMessage
         => $"The file is {Description}, so its name must end in {string.Join(" or ", Extensions)}. Rename the file, then upload it again.";
 

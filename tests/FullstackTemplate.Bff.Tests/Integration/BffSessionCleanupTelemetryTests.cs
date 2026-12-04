@@ -19,6 +19,9 @@ public sealed class BffSessionCleanupTelemetryTests
 {
     private const string CleanupSpan = "bff.sessions.cleanup";
 
+    // Each session and logout token ends after this time, so a cleanup at this time finds no row
+    private static readonly DateTimeOffset BeforeAnyRow = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     private readonly List<Activity> _exported = [];
 
     [Test]
@@ -31,7 +34,7 @@ public sealed class BffSessionCleanupTelemetryTests
         await using var app = Start(
             services => services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddProcessor(runSpans)),
             new Dictionary<string, string?> { [$"ConnectionStrings:{BffDbContext.DatabaseName}"] = $"{connectionString};Pooling=false" });
-        var cleanup = CleanupAt(app, new TestClock(new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+        var cleanup = CleanupAt(app, new TestClock(BeforeAnyRow));
 
         // Act
         var deleted = await RunSpans.RunAsync(() => cleanup.CleanupAsync(CancellationToken.None));

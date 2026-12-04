@@ -11,6 +11,9 @@ public sealed class DPoPReplayCacheCleanupTelemetryTests : TestBase
 {
     private const string CleanupSpan = "dpop.replay_cache.cleanup";
 
+    // Each proof expires after this time, so a cleanup at this time finds no row
+    private static readonly DateTimeOffset BeforeAnyRow = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     private static IServiceProvider Services => TestingWebApplicationFactory.Instance.Services;
 
     [Test]
@@ -18,7 +21,7 @@ public sealed class DPoPReplayCacheCleanupTelemetryTests : TestBase
     {
         // Arrange
         var cleanup = CleanupAt(Services.GetRequiredService<IServiceScopeFactory>(),
-            new FixedClock(new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+            new FixedClock(BeforeAnyRow));
 
         // Act
         var deleted = await cleanup.CleanupAsync(CancellationToken.None);
@@ -32,14 +35,16 @@ public sealed class DPoPReplayCacheCleanupTelemetryTests : TestBase
     public async Task a_run_that_deletes_rows_is_one_trace_with_its_commands()
     {
         // Arrange
-        var now = DateTimeOffset.UtcNow;
+        // The hosted cleanup of the test server runs on the real clock, so it keeps a proof that expires after now
+        var expiresAfterNow = DateTimeOffset.UtcNow.AddHours(1);
+        var pastTheExpiry = expiresAfterNow.AddHours(1);
         await using (var scope = Services.CreateAsyncScope())
         {
             var added = await scope.ServiceProvider.GetRequiredService<IDPoPReplayCache>()
-                .TryAddAsync(Guid.NewGuid().ToString("N"), "jti", now.AddHours(1), CancellationToken.None);
+                .TryAddAsync(Guid.NewGuid().ToString("N"), "jti", expiresAfterNow, CancellationToken.None);
             added.ShouldBeTrue();
         }
-        var cleanup = CleanupAt(Services.GetRequiredService<IServiceScopeFactory>(), new FixedClock(now.AddHours(2)));
+        var cleanup = CleanupAt(Services.GetRequiredService<IServiceScopeFactory>(), new FixedClock(pastTheExpiry));
         var before = TestingWebApplicationFactory.Instance.ExportedActivities.Count;
 
         // Act

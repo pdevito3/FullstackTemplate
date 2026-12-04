@@ -230,6 +230,54 @@ jobs:
             exit 2
           fi
 
+  # A change to the code that a formal model covers must change the model folder too. The script reads the coverage
+  # record of each model skill. Then the job runs the TLC check of each model whose code or folder the change touches.
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          # The script reads the commits since the sync commit of each model
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Fail when a formal model is out of sync with its code
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
+        run: node scripts/check-model-sync.mjs --base "$BASE"
+
+      - name: Find the models that this change touches
+        id: touched
+        env:
+          SINCE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
+        run: echo "checks=$(node scripts/check-model-sync.mjs --changed "$SINCE" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        if: steps.touched.outputs.checks != ''
+        with:
+          version: 2026.11.8
+          install: false
+
+      # Each check.sh installs the pinned TLC and Java from the mise.toml of its model
+      - name: Run the TLC check of each touched model
+        if: steps.touched.outputs.checks != ''
+        env:
+          CHECKS: ${{ steps.touched.outputs.checks }}
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/.agents/skills
+        run: |
+          status=0
+          for check in $CHECKS; do
+            echo "::group::$check"
+            sh "$check" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
   verify-cleanup-helper:
     runs-on: ubuntu-latest
     timeout-minutes: 5

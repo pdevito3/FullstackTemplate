@@ -5,6 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import ts from 'typescript'
+import { builtinRules } from 'eslint/use-at-your-own-risk'
 import antiSlop from './tools/eslint/anti-slop/index.ts'
 
 // docs/frontend.md, section "Links": a link to a route takes typed `to` and `params`, and keeps the React Aria behavior.
@@ -589,6 +590,31 @@ export const antiSlopRules = {
   'anti-slop/require-safety-comment-for-type-assertion': 'error',
 }
 
+// Each check below has a name of its own for no-restricted-syntax or no-restricted-imports. ESLint gives a file the
+// options of the last block that sets a rule, so a check with its own name does not replace the list of another check.
+const restrictedSyntax = builtinRules.get('no-restricted-syntax')
+const restrictedImports = builtinRules.get('no-restricted-imports')
+
+// docs/frontend/server-state.md: a generated client is called only in the hooks of src/domain/<area>/apis/.
+const generatedClientRules = {
+  patterns: [{
+    group: ['@/api/generated*/*/clients/*', '@/lib/api-client'],
+    message: 'Call a generated client only in a query or mutation hook in src/domain/<area>/apis/ (or src/examples/<area>/apis/), and import that hook here.',
+  }],
+}
+const dtoTypeMessage = 'Do not write a DTO type by hand. Import the type that Kubb generates from @/api/generated*/<tag>/types. After a change to the Server API, run `pnpm generate:api`.'
+const dtoTypeRules = [
+  { selector: 'TSInterfaceDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
+  { selector: 'TSTypeAliasDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
+]
+
+export const spaChecksPlugin = {
+  rules: {
+    'generated-clients': restrictedImports,
+    'dto-types': restrictedSyntax,
+  },
+}
+
 export default tseslint.config(
   // Kubb writes src/api/generated (and one sibling folder for each other API version). Run `pnpm generate:api` to change it.
   { ignores: ['dist', 'dist-functional', 'src/api/generated*', 'tools/eslint/anti-slop/**'] },
@@ -647,6 +673,16 @@ export default tseslint.config(
     files: ['**/*.{ts,tsx}'],
     ignores: ['src/routeTree.gen.ts'],
     rules: { 'max-lines': ['error', 1000] },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    plugins: { spa: spaChecksPlugin },
+    rules: { 'spa/dto-types': ['error', ...dtoTypeRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/domain/*/apis/**', 'src/examples/*/apis/**', 'src/lib/**', 'src/main.tsx', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/generated-clients': ['error', generatedClientRules] },
   },
   {
     files: ['src/**/*.{ts,tsx}'],

@@ -68,25 +68,25 @@ When you change the code on purpose, change the model in the same commit. Then r
 
 ## Coverage
 
-Sync commit: `a1637f8a` (#525). The model describes these files at this commit:
+Sync commit: `50cf23ba` (#553). The model describes these files at this commit:
 
 - `FullstackTemplate.Bff/Sessions/NewLogin.cs`: `EndExistingSessionAsync`, `RevokeRefreshTokenAsync`
 - `FullstackTemplate.Bff/Authentication/AuthExtensions.cs`: `OnRedirectToIdentityProvider` (the deadline of the login)
 - `FullstackTemplate.Bff/Sessions/LoginTimes.cs`: `CaptureDeadline`, `ThrowIfPastDeadline`
 - `FullstackTemplate.Bff/Sessions/IdpSessionLock.cs`: `TakeForLoginAsync`, `TakeForLogoutAsync`
 - `FullstackTemplate.Bff/Sessions/BffTicketStore.cs`: `StoreAsync`, `RetrieveAsync`, `RenewAsync`, `RenewExpiryAsync`, `RenewTokensAsync`, `RemoveAsync`
-- `FullstackTemplate.Bff/Sessions/EfBffSessionStore.cs`: `CreateAsync`, `GetAsync`, `RenewAsync`, `RenewExpiryAsync`, `DeleteAsync`, `FindBySessionIdAsync`, `FindBySubjectAsync`, `DeleteEndedAsync`, `WriteAsync`
-- `FullstackTemplate.Bff/Sessions/BffSessionCleanupService.cs`: `CleanupAsync`
+- `FullstackTemplate.Bff/Sessions/EfBffSessionStore.cs`: `CreateAsync`, `GetAsync`, `RenewAsync`, `RenewExpiryAsync`, `DeleteAsync`, `FindBySessionIdAsync`, `FindBySubjectAsync`, `HasEndedAsync`, `DeleteEndedAsync`, `WriteAsync`
+- `FullstackTemplate.Bff/Sessions/BffSessionCleanupService.cs`: `CleanupAsync` (the read of `HasEndedAsync` and `HasExpiredAsync` with no lock, then the deletes)
 - `FullstackTemplate.Bff/Authentication/RefreshLock.cs`: `ExecuteWithConcurrencyControlAsync`, `WaitForRefreshAsync`, `RefreshInLockAsync`, `TryLockAsync`
 - `FullstackTemplate.Bff/Authentication/RefreshTimeout.cs`, `RefreshTokenRevocation.cs`, `RefreshIdTokenValidation.cs` (only the revoke of a rejected response)
 - `FullstackTemplate.Bff/Proxy/ApiProxy.cs`: the token attach and its sign-out after a permanent failure
 - `FullstackTemplate.Bff/Logout/LogoutEndpoint.cs`: `HandleAsync`
 - `FullstackTemplate.Bff/BackChannel/BackChannelLogoutEndpoint.cs`: `HandleAsync`, `CommittedAsync`, `DeleteSessionsAsync`
-- `FullstackTemplate.Bff/BackChannel/LogoutTokenReplayCache.cs`: `TryAddAsync`, `EndsLoginAsync`, `DeleteExpiredAsync`
+- `FullstackTemplate.Bff/BackChannel/LogoutTokenReplayCache.cs`: `TryAddAsync`, `EndsLoginAsync`, `HasExpiredAsync`, `DeleteExpiredAsync`
 - `FullstackTemplate.Bff/BackChannel/UsedLogoutToken.cs`: `Of`
 - `FullstackTemplate.Bff/Sessions/BffSessionExtensions.cs`: `AddBffSessions` (the retry of `25P03`)
 
-To see if the model needs another look, run `git log --oneline a1637f8a..HEAD -- <the files above>`. Move the sync commit forward only after you confirm that the model describes the code at the new commit. The `/maintain-formal-verification-skill` skill does this work.
+To see if the model needs another look, run `git log --oneline 50cf23ba..HEAD -- <the files above>`. Move the sync commit forward only after you confirm that the model describes the code at the new commit. The `/maintain-formal-verification-skill` skill does this work.
 
 The model leaves out: the token values, the cookie chunks, the CSRF and `sid` checks of `/bff/logout`, the validation of the logout token, the `iat` match (each logout of S ends each login of S), an IdP that keeps S after it sends its logout token, an IdP that redeems a code of S after S ended (`LoginExchangeFails` assumes that it does not), a login with no deadline in its `state` (a deploy), DPoP, the clock (expiry is one event per row, and the deadline of a login is one event), a login with a new `sid` (so the revoke branch of `NewLogin` is not checked), a second delivery of the logout token while the first runs, and a second crash. A pass covers only these bounds.
 
@@ -101,7 +101,7 @@ The model leaves out: the token values, the cookie chunks, the CSRF and `sid` ch
 
 ## Proof that the check can fail
 
-At the sync commit, a scratch change in `BffTicketStore.RenewTokensAsync` made the `Missing` case call `CreateAsync` and create the row again, as the code did before the conditional writes. It built. The same change in `ReqWritesTokens` made `check.sh` print `FAIL` for `Refresh.cfg`. `/statechart` gave this path for `LogoutEndsSession`: a request takes the refresh lock, reads the row again, and the IdP rotates the token. Then `/bff/logout` deletes the row, the token write finds no row and creates it, the lock transaction commits, and logout completes with a readable row. Both changes were then reverted, and `check.sh` printed only `ok` lines.
+At `a1637f8a` (#525), a scratch change in `BffTicketStore.RenewTokensAsync` made the `Missing` case call `CreateAsync` and create the row again, as the code did before the conditional writes. It built. The same change in `ReqWritesTokens` made `check.sh` print `FAIL` for `Refresh.cfg`. `/statechart` gave this path for `LogoutEndsSession`: a request takes the refresh lock, reads the row again, and the IdP rotates the token. Then `/bff/logout` deletes the row, the token write finds no row and creates it, the lock transaction commits, and logout completes with a readable row. Both changes were then reverted, and `check.sh` printed only `ok` lines.
 
 At `205cc0fc` (#521), a scratch change in `BcInsertsJti` committed the jti at its insert, as the code did before #521. TLC then broke `ReplayRefusedOnlyWhenEnded` with the constants of `BackChannel.cfg`, in a path of 10 states: the login creates the row, the jti commits, the instance crashes before the deletes, and the resend gets 400 with the row still readable. The change was then reverted.
 

@@ -5,6 +5,9 @@
 //   Fails when a change after the sync commit touches covered code and not the skill folder of the model, or when the
 //   coverage record names a path or a member that is not in the code. Each commit of main is one change. The commits
 //   after the merge base with --base are one change, so a branch can change the code and the model in two commits.
+//   The sync commit must be a commit of the base. The repo merges a branch as one squash commit, so a commit of the
+//   branch is not in main after the merge. A branch that changes covered code changes the model folder, and keeps the
+//   sync commit on the base or moves it to the merge commit after the merge.
 // node scripts/check-model-sync.mjs --changed <ref>
 //   Prints the check.sh of each model whose covered code or skill folder changed between <ref> and HEAD.
 import { execFileSync } from 'node:child_process'
@@ -178,12 +181,16 @@ function checkSync(model, coverage, base, problems) {
     return
   }
   const mergeBase = git('merge-base', base, 'HEAD').trim()
-  const onMain = gitOk('merge-base', '--is-ancestor', syncCommit, mergeBase)
-  const changes = onMain
-    ? git('rev-list', '--first-parent', `${syncCommit}..${mergeBase}`).split('\n').filter(Boolean).map((c) => [`${c}^1`, c])
-    : []
-  const branchStart = onMain ? mergeBase : syncCommit
-  if (git('rev-parse', 'HEAD').trim() !== git('rev-parse', branchStart).trim()) changes.push([branchStart, 'HEAD'])
+  if (!gitOk('merge-base', '--is-ancestor', syncCommit, mergeBase)) {
+    problems.push(
+      `${skill}: the sync commit ${syncCommit} is a commit of this branch, and a squash merge drops it from main. ` +
+        `Change ${folder}/model in this branch, and name a commit of main as the sync commit, such as the merge base ` +
+        `${mergeBase.slice(0, 8)}. After the merge, move the sync commit to the merge commit.`,
+    )
+    return
+  }
+  const changes = git('rev-list', '--first-parent', `${syncCommit}..${mergeBase}`).split('\n').filter(Boolean).map((c) => [`${c}^1`, c])
+  if (git('rev-parse', 'HEAD').trim() !== mergeBase) changes.push([mergeBase, 'HEAD'])
 
   const allowed = Object.entries(notYetChecked[model.name] ?? {})
   for (const [from, to] of changes) {

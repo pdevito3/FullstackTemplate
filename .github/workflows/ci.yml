@@ -246,6 +246,9 @@ jobs:
         with:
           node-version: 24
 
+      - name: Test the model sync script
+        run: node --test scripts/check-model-sync.test.mjs
+
       - name: Fail when a formal model is out of sync with its code
         env:
           BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}

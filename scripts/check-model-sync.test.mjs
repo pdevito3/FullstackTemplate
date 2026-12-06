@@ -1,0 +1,207 @@
+// Runs check-model-sync.mjs in small git repos that hold the three model skills and the code that they cover.
+// node --test scripts/check-model-sync.test.mjs
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import { after, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+
+const script = resolve(import.meta.dirname, 'check-model-sync.mjs')
+const scratch = mkdtempSync(join(tmpdir(), 'check-model-sync-'))
+after(() => rmSync(scratch, { recursive: true, force: true }))
+
+const appDbContext = `namespace FullstackTemplate.Server.Databases;
+
+public class AppDbContext(DbContextOptions options) : DbContext(options)
+{
+    public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<User> Users => Set<User>();
+
+    public override int SaveChanges()
+    {
+        var entries = PrepareWrite();
+        return base.SaveChanges();
+    }
+
+    private IReadOnlyList<Entry> PrepareWrite()
+    {
+        var deleted = ChangeTracker.Entries().Where(e => e.State == EntityState.Deleted).ToList();
+        return deleted;
+    }
+
+    private void StampEntities()
+    {
+        foreach (var entry in ChangeTracker.Entries())
+        {
+            switch (entry.State)
+            {
+                case EntityState.Added:
+                    entry.Entity.Stamp();
+                    break;
+            }
+        }
+    }
+}
+`
+
+const store = `namespace FullstackTemplate.Bff.Sessions;
+
+public class Store
+{
+    public Task CreateAsync() => Task.CompletedTask;
+
+    public Task ReadAsync() => Task.CompletedTask;
+}
+
+public class SessionCleaner
+{
+    public Task RunAsync()
+    {
+        return Task.CompletedTask;
+    }
+}
+`
+
+const packages = `<Project>
+  <ItemGroup>
+    <PackageVersion Include="BackWave" Version="1.9.0" />
+    <PackageVersion Include="BackWave.Postgres" Version="1.9.0" />
+    <PackageVersion Include="Shouldly" Version="4.3.0" />
+  </ItemGroup>
+</Project>
+`
+
+const skills = {
+  'object-storage-lifecycle': (sync) => `# Object storage
+
+## Does your change touch the verified code
+
+The sync commit is \`${sync}\`.
+
+| Model | Code |
+|---|---|
+| \`NewRequest\` | \`Databases/AppDbContext.cs\`: \`PrepareWrite\` |
+| \`Claim\` | \`Directory.Packages.props\`: \`BackWave\` |
+`,
+  'membership-lifecycle': (sync) => `# Membership
+
+## What the model treats as one step
+
+Each action names its code.
+
+## Coverage record
+
+Sync commit: \`${sync}\`. The model describes these files at this commit.
+
+- \`FullstackTemplate.Server/Databases/AppDbContext.cs\` - the soft delete of an \`EntityState.Deleted\` entry
+`,
+  'bff-session-lifecycle': (sync) => `# BFF session
+
+## Coverage
+
+Sync commit: \`${sync}\`. The model describes these files at this commit:
+
+- \`FullstackTemplate.Bff/Sessions/Store.cs\`: \`CreateAsync\`, \`SessionCleaner\`
+`,
+}
+
+let repos = 0
+
+// A repo whose main branch has the covered code in one commit and the model skills, synced to that commit, in the next.
+function makeRepo() {
+  const dir = join(scratch, `repo-${repos++}`)
+  mkdirSync(dir)
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim()
+  const write = (path, text) => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true })
+    writeFileSync(join(dir, path), text)
+  }
+  const read = (path) => readFileSync(join(dir, path), 'utf8')
+  const edit = (path, from, to) => {
+    const text = read(path)
+    assert.ok(text.includes(from), `${path} has no "${from}"`)
+    write(path, text.replace(from, to))
+  }
+  const commit = (message) => {
+    git('add', '-A')
+    git('-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '-m', message)
+    return git('rev-parse', 'HEAD')
+  }
+  const setSync = (model, sha) => {
+    const path = `.agents/skills/${model}/SKILL.md`
+    write(path, read(path).replace(/`[0-9a-f]{7,40}`/, `\`${sha}\``))
+  }
+  const run = (...args) => {
+    const result = spawnSync(process.execPath, [script, ...args], { cwd: dir, encoding: 'utf8' })
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+  }
+
+  git('init', '--quiet', '--initial-branch=main')
+  write('.gitattributes', '*.cs diff=csharp\n')
+  write('FullstackTemplate.Server/Databases/AppDbContext.cs', appDbContext)
+  write('FullstackTemplate.Bff/Sessions/Store.cs', store)
+  write('Directory.Packages.props', packages)
+  const codeCommit = commit('feat: add the covered code')
+  for (const [model, skill] of Object.entries(skills)) {
+    write(`.agents/skills/${model}/SKILL.md`, skill(codeCommit.slice(0, 8)))
+    write(`.agents/skills/${model}/model/Spec.tla`, '---- MODULE Spec ----\n====\n')
+    write(`.agents/skills/${model}/check.sh`, '#!/bin/sh\n')
+  }
+  commit('docs: add the model skills')
+  return { dir, git, write, read, edit, commit, setSync, run }
+}
+
+const insidePrepareWrite = ['.Where(e => e.State == EntityState.Deleted).ToList();', '.Where(e => e.State == EntityState.Deleted).ToArray();']
+const appDbContextPath = 'FullstackTemplate.Server/Databases/AppDbContext.cs'
+
+describe('check-model-sync', () => {
+  it('passes when no covered code changed after the sync commit', () => {
+    const repo = makeRepo()
+
+    const result = repo.run('--base', 'HEAD')
+
+    assert.equal(result.status, 0, result.stderr)
+  })
+
+  it('fails a branch that names one of its own commits as the sync commit, which a squash merge drops from main', () => {
+    const repo = makeRepo()
+    repo.git('switch', '--quiet', '-c', 'feature')
+    repo.edit(appDbContextPath, ...insidePrepareWrite)
+    const branchCommit = repo.commit('fix: change PrepareWrite')
+    repo.setSync('object-storage-lifecycle', branchCommit.slice(0, 8))
+    repo.commit('docs: move the sync commit')
+
+    const result = repo.run('--base', 'main')
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /object-storage-lifecycle\/SKILL\.md: the sync commit [0-9a-f]+ is a commit of this branch/)
+    assert.match(result.stderr, /name a commit of main/)
+  })
+
+  it('passes a branch that changes covered code and the model folder in the same change', () => {
+    const repo = makeRepo()
+    repo.git('switch', '--quiet', '-c', 'feature')
+    repo.edit(appDbContextPath, ...insidePrepareWrite)
+    repo.commit('fix: change PrepareWrite')
+    repo.write('.agents/skills/object-storage-lifecycle/model/Spec.tla', '---- MODULE Spec ----\n\\* changed\n====\n')
+    repo.write('.agents/skills/membership-lifecycle/model/Spec.tla', '---- MODULE Spec ----\n\\* changed\n====\n')
+    repo.commit('docs: check the models against the change')
+
+    const result = repo.run('--base', 'main')
+
+    assert.equal(result.status, 0, result.stderr)
+  })
+
+  it('fails a branch that changes covered code and not the model', () => {
+    const repo = makeRepo()
+    repo.git('switch', '--quiet', '-c', 'feature')
+    repo.edit(appDbContextPath, ...insidePrepareWrite)
+    repo.commit('fix: change PrepareWrite')
+
+    const result = repo.run('--base', 'main')
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /changes code that the object-storage-lifecycle model covers/)
+  })
+})

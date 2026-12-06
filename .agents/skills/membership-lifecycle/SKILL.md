@@ -76,7 +76,7 @@ Compare the covered files below with the sync commit: `git diff <sync commit> --
 
 ## Coverage record
 
-Sync commit: `adeb4db0` (#528, the UM-4 change). The model describes these files at this commit.
+Sync commit: `50cf23ba` (#553). The model describes these files at this commit.
 
 - `FullstackTemplate.Server/Domain/Invites/Features/ClaimInvite/ClaimInvite.cs` - `Handler.Handle`
 - `FullstackTemplate.Server/Domain/Invites/Features/RevokeInvite/RevokeInvite.cs` - `Handler.Handle`
@@ -92,7 +92,7 @@ Sync commit: `adeb4db0` (#528, the UM-4 change). The model describes these files
 - `FullstackTemplate.Server/Domain/Tenants/Features/DeleteTenant/DeleteTenant.cs` - `Handler.Handle`
 - `FullstackTemplate.Server/Databases/TenantOwnedRows.cs` - `LoadAsync`
 - `FullstackTemplate.Server/Databases/RootLock.cs` - `RunSharedAsync`, `RunExclusiveAsync`, `FreeAsync`
-- `FullstackTemplate.Server/Resources/RaceRetryBehavior.cs` - `Handle`, `MaxRuns`
+- `FullstackTemplate.Server/Resources/RaceRetryBehavior.cs` - `Handle` (a request that is not `IRunsAgainWhenRaced` runs one time), `MaxRuns`
 - `FullstackTemplate.Server/Databases/BaseEntityConventions.cs` - `VersionToXminConvention`
 - `FullstackTemplate.Server/Databases/AppDbContext.cs` - the soft delete of an `EntityState.Deleted` entry
 - `FullstackTemplate.Server/Databases/EntityConfigurations/UserConfiguration.cs` - the unique filtered index on `Identifier`

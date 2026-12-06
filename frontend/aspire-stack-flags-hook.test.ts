@@ -48,6 +48,7 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'cd /repo && dotnet aspire start --isolated --non-interactive',
     'dotnet aspire run -- --apphost FullstackTemplate.AppHost',
     'time dotnet aspire describe --format Json | jq .',
+    'dotnet tool run aspire describe',
   ])('refuses %s, which has no --apphost', (command) => {
     const result = runHook(command, mainCheckout)
 
@@ -59,6 +60,7 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'dotnet aspire start --non-interactive --apphost FullstackTemplate.AppHost',
     'dotnet aspire run --apphost FullstackTemplate.AppHost -- --isolated',
     'dotnet aspire start --apphost=FullstackTemplate.AppHost',
+    'dotnet tool run aspire start --non-interactive --apphost FullstackTemplate.AppHost',
   ])('refuses %s in a worktree, which has no --isolated', (command) => {
     const result = runHook(command, worktree)
 
@@ -73,6 +75,13 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'dotnet aspire doctor',
     'dotnet aspire --version',
     'dotnet aspire start --help',
+    'dotnet aspire start -h',
+    'aspire -?',
+    'dotnet aspire start -?',
+    'aspire update',
+    'dotnet aspire update',
+    'aspire update --self',
+    'dotnet tool run aspire start --isolated --non-interactive --apphost FullstackTemplate.AppHost',
     'dotnet tool restore',
     'echo "dotnet aspire start"',
     'git commit -m "run dotnet aspire describe"',

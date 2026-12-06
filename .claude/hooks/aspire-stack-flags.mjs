@@ -6,11 +6,13 @@ import { readFileSync } from 'node:fs'
 
 import { commandSegments } from './command-segments.mjs'
 
-// The commands that select an AppHost. ps, ls, new, init, doctor, and the tool commands select none.
+// The commands that select an AppHost. ps, ls, new, init, doctor, update, and the tool commands select none. AGENTS.md
+// tells agents to run `aspire update`.
 const selectsAppHost = new Set([
   'add', 'deploy', 'describe', 'destroy', 'do', 'export', 'integration', 'logs', 'mcp', 'otel', 'publish', 'resource',
-  'restore', 'run', 'secret', 'start', 'stop', 'terminal', 'update', 'wait',
+  'restore', 'run', 'secret', 'start', 'stop', 'terminal', 'wait',
 ])
+const helpFlags = ['--help', '-h', '-?']
 const prefixes = new Set(['time', 'env', 'exec', 'nohup', 'command', 'then', 'do', 'else', '!', '{'])
 
 // The arguments of an Aspire CLI call, up to a `--` that starts the arguments of the AppHost.
@@ -20,6 +22,7 @@ function aspireArguments(segment) {
   while (i < words.length && (/^\w+=/.test(words[i]) || prefixes.has(words[i]))) i++
   const name = words[i]?.split('/').at(-1)
   if (name === 'dotnet' && words[i + 1] === 'aspire') i += 2
+  else if (name === 'dotnet' && words[i + 1] === 'tool' && words[i + 2] === 'run' && words[i + 3] === 'aspire') i += 4
   else if (name === 'aspire') i += 1
   else return undefined
   const rest = words.slice(i)
@@ -46,7 +49,7 @@ function inWorktree(cwd) {
 function refusal(command, cwd) {
   for (const segment of commandSegments(command)) {
     const args = aspireArguments(segment)
-    if (!args || hasFlag(args, '--help') || hasFlag(args, '-h')) continue
+    if (!args || helpFlags.some((flag) => args.includes(flag))) continue
     const subcommand = args.find((arg) => !arg.startsWith('-'))
     if (!selectsAppHost.has(subcommand)) continue
     if (!hasFlag(args, '--apphost'))

@@ -51,7 +51,7 @@ Read each result with the pstack `/statechart` skill, with `model/ObjectStorage.
 
 ## Does your change touch the verified code
 
-The coverage record. The sync commit is `d4c3fef7`: at that commit the model with `Cleanup = FALSE` and the sweep describes this code. `Cleanup = TRUE` stands for `DeleteObjectWithNoRowAsync` of `AttachmentStorage`, which the code had before `d4c3fef7`. Only `LateCommit.cfg` uses it.
+The coverage record. The sync commit is `50cf23ba` (#553): at that commit the model with `Cleanup = FALSE` and the sweep describes this code. `Cleanup = TRUE` stands for `DeleteObjectWithNoRowAsync` of `AttachmentStorage`, which the code had before `d4c3fef7`. Only `LateCommit.cfg` uses it.
 
 | Model | Code |
 |---|---|
@@ -61,7 +61,7 @@ The coverage record. The sync commit is `d4c3fef7`: at that commit the model wit
 | `DeleteAttachment` | `AttachmentStorage.DeleteAsync`, and the delete handler of each attachment entity |
 | `TakeExclusive`, `CommitTenantDelete` | `Domain/Tenants/Features/DeleteTenant/DeleteTenant.cs`: `Handle`. `RootLock.RunExclusiveAsync` |
 | `NewRequest`, `Covers` | `Databases/AppDbContext.cs`: `PrepareWrite`. `Domain/ObjectDeletes/ObjectDeletes.cs`: `ForDeleted` |
-| `Claim`, `LeaseExpires`, `Fenced`, `CrashRunner` | The BackWave worker group of the `object-deletes` queue: its claim, lease, heartbeat, and outcome fence. `Domain/ObjectDeletes/ObjectDeleteOptions.cs`: `WorkerGroup` |
+| `Claim`, `LeaseExpires`, `Fenced`, `CrashRunner` | The BackWave worker group of the `object-deletes` queue: its claim, lease, heartbeat, and outcome fence. `Domain/ObjectDeletes/ObjectDeleteOptions.cs`: `WorkerGroup`. In BackWave 1.9.0, the Postgres store does the claim, the lease sweep, and the outcome fence as 1.7.0 did. The retry cause that 1.9.0 writes at `Fail` and `LeaseExpires` is only a label, and the model leaves it out |
 | `Work`, `DeletePage` | `Domain/ObjectDeletes/DeleteObject.cs`: `DeleteObjectHandler`. `DeleteTenantObjects.cs`: `DeleteTenantObjectsHandler`. `ObjectDeletes.InAttemptTimeAsync`. `Resources/Storage/ObjectStorage.cs`: `DeleteAsync`, `DeleteUnderAsync` |
 | `Complete`, `Fail` | `Resources/Jobs/JobHandler.cs`. The `RetryPolicy` of `ObjectDeleteOptions.WorkerGroup`, which dead-letters a job at `MaxAttempts` |
 | `Age`, `SweepList` | `Domain/ObjectDeletes/SweepObjects.cs`: `SweepObjectsHandler.RunAsync`, which reads `now` before the list. `ObjectSweep.cs`: `VerdictOf`. `ObjectSweepOptions.cs`: `GraceFor`. `ObjectStorage.ListPageAsync` |
@@ -77,7 +77,7 @@ In the template, the handlers of the workshop example are `Examples/Workshops/Fe
 To see what changed in the covered code since the sync commit, add the folder of the add and delete handlers of each attachment entity of the app to this command:
 
 ```sh
-git log --oneline d4c3fef7..HEAD -- FullstackTemplate.Server/Domain/Attachments FullstackTemplate.Server/Domain/ObjectDeletes FullstackTemplate.Server/Databases/RootLock.cs FullstackTemplate.Server/Databases/AppDbContext.cs FullstackTemplate.Server/Databases/MigrationHostedService.cs FullstackTemplate.Server/Databases/EntityConfigurations/StoredFileMapping.cs FullstackTemplate.Server/Domain/Tenants/Features/DeleteTenant FullstackTemplate.Server/Resources/Storage FullstackTemplate.Server/Resources/Jobs Directory.Packages.props
+git log --oneline 50cf23ba..HEAD -- FullstackTemplate.Server/Domain/Attachments FullstackTemplate.Server/Domain/ObjectDeletes FullstackTemplate.Server/Databases/RootLock.cs FullstackTemplate.Server/Databases/AppDbContext.cs FullstackTemplate.Server/Databases/MigrationHostedService.cs FullstackTemplate.Server/Databases/EntityConfigurations/StoredFileMapping.cs FullstackTemplate.Server/Domain/Tenants/Features/DeleteTenant FullstackTemplate.Server/Resources/Storage FullstackTemplate.Server/Resources/Jobs Directory.Packages.props
 ```
 
 <!-- example:start -->
@@ -107,7 +107,7 @@ When a config leaves its baseline, get the path from `/statechart`, then replay 
 - No code restores a soft-deleted row, so a sweep that deletes the object of a soft-deleted row takes no file from the list.
 - The tenant fence and the migration fence of `SweepObjectsHandler` only keep objects, so they cannot break a safety rule. The model has one tenant, which stays a row of the database after its delete, and one version of the Server, so neither fence keeps an object here. `SweepObjectsTests` checks each fence.
 - A retry of the execution strategy in `RootLock.RunAsync` ends in one of the outcomes of `CommitRow`, so the model does not show it as its own steps.
-- Out of scope: a PUT to S3 that lands after the client gave up on it (an object with no row, as in F1, which the sweep deletes as any other), the presigned URLs, a dead job that a person runs again from the jobs dashboard, the frontend, and more than one tenant.
+- Out of scope: a PUT to S3 that lands after the client gave up on it (an object with no row, as in F1, which the sweep deletes as any other), the presigned URLs, a job that a person cancels or runs again from the jobs dashboard or from the BackWave tools on `/mcp`, the frontend, and more than one tenant.
 - A pass covers the configs in the table, not all sizes.
 - The check does not catch a removed lease fence of BackWave (`Fenced`). With it gone, every config stays at its baseline. A stale outcome only picks which of two attempts sets the state of the job, and both outcomes keep each rule here, because a delete of a gone object succeeds and a key is never used again.
 

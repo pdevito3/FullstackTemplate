@@ -204,4 +204,43 @@ describe('check-model-sync', () => {
     assert.equal(result.status, 1)
     assert.match(result.stderr, /changes code that the object-storage-lifecycle model covers/)
   })
+
+  it('warns and skips a model whose sync commit is not in the repo, as in an app that init.cs made', () => {
+    const repo = makeRepo()
+    repo.setSync('membership-lifecycle', 'deadbeef')
+    repo.commit('docs: name a template commit')
+
+    const result = repo.run('--base', 'HEAD')
+
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /^::warning::.*membership-lifecycle.*deadbeef.*set its sync commit to a commit of this repo/m)
+  })
+
+  it('fails a sync commit that is in the repo and not in the history of HEAD', () => {
+    const repo = makeRepo()
+    repo.git('switch', '--quiet', '-c', 'other')
+    repo.write('notes.txt', 'a change off main\n')
+    const otherCommit = repo.commit('docs: a commit off main')
+    repo.git('switch', '--quiet', 'main')
+    repo.setSync('membership-lifecycle', otherCommit.slice(0, 8))
+    repo.commit('docs: name a commit of another branch')
+
+    const result = repo.run('--base', 'HEAD')
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /membership-lifecycle\/SKILL\.md: the sync commit [0-9a-f]+ is not in the history of HEAD/)
+  })
+
+  it('fails in a shallow clone, where a sync commit can be missing for another reason', () => {
+    const repo = makeRepo()
+    repo.edit(appDbContextPath, 'Users => Set<User>();', 'Users => Set<User>();\n    public DbSet<Gizmo> Gizmos => Set<Gizmo>();')
+    repo.commit('feat: add an entity')
+    const clone = join(scratch, `clone-${repos++}`)
+    execFileSync('git', ['clone', '--quiet', '--depth', '1', `file://${repo.dir}`, clone])
+
+    const result = spawnSync(process.execPath, [script, '--base', 'HEAD'], { cwd: clone, encoding: 'utf8' })
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /fetch-depth: 0/)
+  })
 })

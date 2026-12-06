@@ -8,6 +8,7 @@
 //   The sync commit must be a commit of the base. The repo merges a branch as one squash commit, so a commit of the
 //   branch is not in main after the merge. A branch that changes covered code changes the model folder, and keeps the
 //   sync commit on the base or moves it to the merge commit after the merge.
+//   When the repo has no sync commit, as in an app that scripts/init.cs made, the script warns and skips the model.
 // node scripts/check-model-sync.mjs --changed <ref>
 //   Prints the check.sh of each model whose covered code or skill folder changed between <ref> and HEAD.
 import { execFileSync } from 'node:child_process'
@@ -176,6 +177,13 @@ function syncs(from, to, folder, skill) {
 
 function checkSync(model, coverage, base, problems) {
   const { skill, syncCommit, paths, folder } = coverage
+  if (!gitOk('cat-file', '-e', `${syncCommit}^{commit}`)) {
+    console.log(
+      `::warning::The ${model.name} model is not checked: its sync commit ${syncCommit} is not in this repo. ` +
+        `Check the model against the code, then set its sync commit to a commit of this repo in ${skill}.`,
+    )
+    return false
+  }
   if (!gitOk('merge-base', '--is-ancestor', syncCommit, 'HEAD')) {
     problems.push(`${skill}: the sync commit ${syncCommit} is not in the history of HEAD. Fetch the full history (fetch-depth: 0), or name a commit of main as the sync commit.`)
     return
@@ -205,6 +213,7 @@ function checkSync(model, coverage, base, problems) {
         git('diff', '--name-only', from, to, '--', ...paths).trim().split('\n').join(', '),
     )
   }
+  return true
 }
 
 const args = process.argv.slice(2)
@@ -219,9 +228,14 @@ if (option('--changed')) {
     console.log([`${coverage.folder}/check.sh`, `${coverage.folder}/model/check.sh`].find((path) => existsSync(path)))
   }
 } else {
+  // A shallow clone can lack a sync commit that the repo has, so the warning for a missing sync commit would hide a fault.
+  if (git('rev-parse', '--is-shallow-repository').trim() === 'true') {
+    console.error('error: This clone is shallow, so it can lack the sync commits. Fetch the full history (fetch-depth: 0).')
+    process.exit(1)
+  }
   const base = option('--base') ?? 'HEAD'
-  models.forEach((model, i) => checkSync(model, coverages[i], base, problems))
+  const checked = models.filter((model, i) => checkSync(model, coverages[i], base, problems))
   for (const problem of problems) console.error(`error: ${problem}`)
   if (problems.length > 0) process.exit(1)
-  console.log(`The ${models.length} formal models are in sync with the code they cover.`)
+  console.log(`${checked.length} of the ${models.length} formal models are in sync with the code they cover.`)
 }

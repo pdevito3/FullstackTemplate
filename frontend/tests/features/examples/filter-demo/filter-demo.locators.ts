@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 export const filterDemo = (page: Page) => {
   const dialog = (name: string) => page.getByRole('dialog', { name, exact: true })
@@ -12,6 +12,10 @@ export const filterDemo = (page: Page) => {
     page
       .locator('[data-slot="filter-group-header"]')
       .filter({ has: page.getByText(`Group (Depth ${depth})`, { exact: true }) })
+
+  // React Aria hides the input of a checkbox under its label. The label is the box that the user sees and clicks.
+  const checkboxLabel = (scope: Page | Locator, name: string) =>
+    scope.locator('[data-slot="checkbox"]').filter({ has: page.getByRole('checkbox', { name, exact: true }) })
 
   return {
     heading: page.getByRole('heading', { name: 'Filter Builder Demo' }),
@@ -44,6 +48,7 @@ export const filterDemo = (page: Page) => {
     addFilter: (propertyLabel: string) => control(propertyLabel).getByRole('button', { name: 'Add Filter', exact: true }),
     addSelected: (propertyLabel: string) => control(propertyLabel).getByRole('button', { name: /^Add \(\d+\)$/ }),
     option: (propertyLabel: string, name: string) => control(propertyLabel).getByRole('checkbox', { name, exact: true }),
+    optionLabel: (propertyLabel: string, name: string) => checkboxLabel(control(propertyLabel), name),
     onlyButtons: (propertyLabel: string) => control(propertyLabel).getByRole('button', { name: /^Only / }),
     toasts: page.getByRole('alertdialog'),
     queryKit: page.getByRole('status', { name: 'QueryKit string' }),
@@ -57,6 +62,7 @@ export const filterDemo = (page: Page) => {
     toolbarButton: (name: 'Cancel' | 'Clear' | 'Complex Nested Query' | 'Group Filters' | 'Ungroup' | 'Urgent Bugs') =>
       page.getByRole('button', { name, exact: true }),
     selectFilter: (name: string) => page.getByRole('checkbox', { name: `Select filter: ${name}`, exact: true }),
+    selectFilterLabel: (name: string) => checkboxLabel(page, `Select filter: ${name}`),
     groupSelected: page.getByRole('button', { name: /^Group Selected/ }),
     group: (depth: number) => page.getByRole('group', { name: `Group (Depth ${depth})`, exact: true }),
     filterBadgeEdit: (depth: number, propertyLabel: string) =>
@@ -66,7 +72,6 @@ export const filterDemo = (page: Page) => {
     groupAction: (depth: number, name: 'Ungroup' | 'Delete group' | 'Select group') =>
       groupHeader(depth).getByRole(name === 'Select group' ? 'checkbox' : 'button', { name, exact: true }),
     /** The label that holds the Select group checkbox. It is the box that the user sees. */
-    groupCheckboxLabel: (depth: number) =>
-      groupHeader(depth).getByRole('checkbox', { name: 'Select group', exact: true }).locator('xpath=ancestor::label'),
+    groupCheckboxLabel: (depth: number) => checkboxLabel(groupHeader(depth), 'Select group'),
   }
 }

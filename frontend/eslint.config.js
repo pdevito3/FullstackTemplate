@@ -5,6 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import tseslint from 'typescript-eslint'
 import ts from 'typescript'
+import { builtinRules } from 'eslint/use-at-your-own-risk'
 import antiSlop from './tools/eslint/anti-slop/index.ts'
 
 // docs/frontend.md, section "Links": a link to a route takes typed `to` and `params`, and keeps the React Aria behavior.
@@ -417,8 +418,48 @@ export const keyHasEachParamRule = {
   },
 }
 
+const generatedClientModule = /^@\/api\/generated[^/]*\/[^/]+\/clients\//
+
+// docs/frontend/server-state.md: give the signal to the client, so that TanStack Query can cancel the request.
+export const queryFnPassesSignalRule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      signal: 'Give the signal of the query to the client, so that TanStack Query can cancel the request: `queryFn: ({ signal }) => {{name}}({ ..., signal })`.',
+      direct: 'Do not give the client itself as the query function. It takes the query context as its options. Write `queryFn: ({ signal }) => {{name}}({ ..., signal })`.',
+    },
+  },
+  create(context) {
+    const { sourceCode } = context
+    const clientName = (identifier) => {
+      const def = resolve(sourceCode.getScope(identifier), identifier.name)?.defs[0]
+      return def?.type === 'ImportBinding' && generatedClientModule.test(def.parent.source.value) ? identifier.name : null
+    }
+    const passesSignal = (options) => options?.type === 'ObjectExpression'
+      && options.properties.some((p) => p.type === 'SpreadElement' || (!p.computed && p.key.name === 'signal'))
+    return {
+      "Property[key.name='queryFn'] > Identifier.value"(node) {
+        const name = clientName(node)
+        if (name)
+          context.report({ node, messageId: 'direct', data: { name } })
+      },
+      "Property[key.name='queryFn'] CallExpression[callee.type='Identifier']"(node) {
+        const name = clientName(node.callee)
+        if (name && !passesSignal(node.arguments[0]))
+          context.report({ node, messageId: 'signal', data: { name } })
+      },
+    }
+  },
+}
+
 export const serverStatePlugin = {
-  rules: { 'no-copied-state': noCopiedStateRule, 'query-key-has-inputs': queryKeyHasInputsRule, 'key-has-each-param': keyHasEachParamRule },
+  rules: {
+    'no-copied-state': noCopiedStateRule,
+    'query-key-has-inputs': queryKeyHasInputsRule,
+    'key-has-each-param': keyHasEachParamRule,
+    'query-fn-passes-signal': queryFnPassesSignalRule,
+  },
 }
 
 const selectorStringRule = (message) => ({
@@ -429,7 +470,7 @@ const selectorStringRule = (message) => ({
 // docs/frontend/server-state.md, rule 7.
 const queryErrorMessage = 'A failed refetch also sets isError, while the query still has the data of the last answer. Branch on isLoadingError to show the error in place of the data, so that a failed refetch keeps the page and the edits of the user.'
 const readsIsError = ":matches(Identifier[name='isError'], :has(Identifier[name='isError']))"
-const queryErrorRules = [
+export const queryErrorRules = [
   { selector: `:matches(IfStatement, ConditionalExpression):has(JSXElement, JSXFragment) > ${readsIsError}.test`, message: queryErrorMessage },
   { selector: `LogicalExpression:matches([right.type='JSXElement'], [right.type='JSXFragment']) > ${readsIsError}.left`, message: queryErrorMessage },
 ]
@@ -589,9 +630,281 @@ export const antiSlopRules = {
   'anti-slop/require-safety-comment-for-type-assertion': 'error',
 }
 
+// Each check below has a name of its own for no-restricted-syntax or no-restricted-imports. ESLint gives a file the
+// options of the last block that sets a rule, so a check with its own name does not replace the list of another check.
+const restrictedSyntax = builtinRules.get('no-restricted-syntax')
+const restrictedImports = builtinRules.get('no-restricted-imports')
+
+// docs/frontend/server-state.md: a generated client is called only in the hooks of src/domain/<area>/apis/.
+const generatedClientRules = {
+  patterns: [{
+    group: ['@/api/generated*/*/clients/*', '@/lib/api-client'],
+    message: 'Call a generated client only in a query or mutation hook in src/domain/<area>/apis/ (or src/examples/<area>/apis/), and import that hook here.',
+  }],
+}
+const dtoTypeMessage = 'Do not write a DTO type by hand. Import the type that Kubb generates from @/api/generated*/<tag>/types. After a change to the Server API, run `pnpm generate:api`.'
+export const dtoTypeRules = [
+  { selector: 'TSInterfaceDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
+  { selector: 'TSTypeAliasDeclaration[id.name=/Dto$/]', message: dtoTypeMessage },
+]
+
+// .agents/skills/writing-tests/SKILL.md: to prove that only N toasts show, read count() once.
+const toastCountRules = [{
+  selector: "CallExpression[callee.property.name='toHaveCount']:not([arguments.0.value=0])[callee.object.callee.name='expect']:matches([callee.object.arguments.0.property.name=/toasts?$/i], [callee.object.arguments.0.callee.property.name=/toasts?$/i])",
+  message: 'toHaveCount retries, so it passes when a toast closes. To prove that only N toasts show, wait for the toast with toBeVisible, then read the count once: `expect(await at.toasts.count()).toBe(N)`.',
+}]
+
+// docs/frontend/testing.md, sections "Locators, tasks, and specs", "Selectors", "Builders", and the login.
+const testSelectorRules = [{
+  selector: "CallExpression[callee.property.name='locator'] > :matches(Literal.arguments:first-child:not([value=/^(\\[(data-[a-z-]+=\"[^\"]*\"|aria-current)\\])+$/]), TemplateLiteral.arguments:first-child:has(TemplateElement[value.raw=/(^|[\\s>+~,])[.#a-z]|xpath=|^\\u002F\\u002F/]))",
+  message: 'Do not find an element by a CSS class, a tag, a tag chain, or an XPath. Find it by its role and name with getByRole, or by getByLabel. If the element has no role or name, give it one in the app. An attribute selector such as [data-slot="card-title"] or [aria-current] is the last choice.',
+}]
+const taskSelectorRules = [{
+  selector: 'CallExpression[callee.property.name=/^(locator|frameLocator|getBy(Role|Text|Label|Placeholder|AltText|Title|TestId))$/]',
+  message: 'A task does not know a selector. Move the selector to the *.locators.ts file of the feature, and read it through `at`.',
+}]
+const loginUrlRules = [{
+  selector: "CallExpression[callee.property.name='waitForURL'] :matches(Literal[value=/bff\\u002Flogin/], Literal[regex.pattern=/bff.*login/], TemplateElement[value.raw=/bff\\u002Flogin/])",
+  message: 'Do not wait for the URL of the login. In a development build React StrictMode starts the login twice, and the first navigation can abort. Wait for the answer of /bff/login: call openAndWaitForLogin(page, url) from @tests/support/answers, or see submitAndGoToLogin in tests/features/invites/invites.tasks.ts.',
+}]
+const builderImportRules = {
+  paths: ['@playwright/test', 'vitest', '@tests/support/fixtures'].map((name) => ({
+    name,
+    message: 'A builder imports nothing from Playwright or Vitest. It makes test data only, so the unit tests and the functional tests can both use it. Take the types from the generated client.',
+  })),
+}
+
+// docs/frontend/code-style.md, sections "TypeScript", "React components", and "Files and imports".
+export const codeStyleRules = [
+  { selector: 'TSEnumDeclaration', message: 'Do not use an enum. Use a string union, and make a list of its options with `as const`.' },
+  {
+    selector: "CallExpression[callee.property.name='then']",
+    message: 'Do not chain .then. Write an async function and await the promise.',
+  },
+  {
+    selector: "ImportDeclaration[source.value='react'] > ImportSpecifier[imported.name='forwardRef'], MemberExpression[property.name='forwardRef']",
+    message: 'React 19 passes ref as a prop. Take `ref` from the props, and do not use forwardRef.',
+  },
+]
+const barrelRules = [{
+  selector: 'ExportAllDeclaration, ExportNamedDeclaration[source]',
+  message: 'Do not make a barrel file. Import from the file that has the code. An index.ts holds code or types of its own.',
+}]
+const kebabCaseName = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*\.tsx?$/
+// TanStack Router reads the parts of a route file name: $name or {$name} for a path param (with text before or after the
+// braces), {-$name} for an optional param, $ or {$} for the rest of the path, _ for a pathless route, and __root for
+// the root.
+const routeWord = '[a-z0-9]+(-[a-z0-9]+)*'
+const routeParam = '\\$[a-z_][a-zA-Z0-9_]*'
+const bracedParam = `(${routeWord}-?)?\\{(-?${routeParam}|\\$)\\}(-?${routeWord})?`
+const routeSegment = `-?(\\$|${routeParam}|${bracedParam}|(_{1,2})?${routeWord})_?(\\[\\.\\]${routeWord})*`
+const routeFileName = new RegExp(`^${routeSegment}(\\.${routeSegment})*\\.tsx?$`)
+const kebabCaseFileRule = {
+  meta: { type: 'problem', schema: [], messages: { name: 'Name the file in kebab case, such as `user-card.tsx`: lowercase words joined by a dash.' } },
+  create(context) {
+    const path = context.filename.replaceAll('\\', '/')
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    return {
+      Program(node) {
+        if (!(/(^|\/)src\/routes\//.test(path) ? routeFileName : kebabCaseName).test(name))
+          context.report({ node, loc: { line: 1, column: 0 }, messageId: 'name' })
+      },
+    }
+  },
+}
+
+// docs/frontend/server-state.md, rule 8: the SPA shows what the Server allows. It does not copy a permission check.
+const permissionCheckMessage = 'Do not check a permission in the SPA. Show what the Server allows with allowedActions or a flag of the DTO. If the DTO does not have the answer, add it on the Server (rule 11 of docs/backend/dtos-and-mappings.md).'
+export const permissionCheckRules = [
+  {
+    selector: "CallExpression[callee.property.name=/^(includes|has|indexOf)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i])[arguments.0.type='Literal']",
+    message: permissionCheckMessage,
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(some|every|find|findIndex|filter)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i]):matches(:has(BinaryExpression[operator=/^[!=]==?$/] > :matches(Literal[value=/./], TemplateLiteral[expressions.length=0])), :has(CallExpression > Literal.arguments[value=/./]))",
+    message: permissionCheckMessage,
+  },
+]
+
+// docs/frontend/server-state.md: the rules of a query and of a form.
+const queryRules = [
+  {
+    selector: "Property[key.name='queryKey'] > ArrayExpression.value",
+    message: 'Take the query key from the key factory of the feature, such as UserKeys.detail(id) in user.keys.ts, so that an invalidate finds each key.',
+  },
+  {
+    selector: "CallExpression[callee.name=/^(use(Suspense)?InfiniteQuery|infiniteQueryOptions)$/] > ObjectExpression.arguments:first-child:not(:has(Property[key.name='select'] CallExpression[callee.name='uniqueById']))",
+    message: 'Join the pages in select with uniqueById from @/lib/pagination. A row that the Server adds between two page loads shows on two pages, and a repeated key freezes a React Aria collection.',
+  },
+  {
+    selector: "CallExpression[callee.property.name='fetchNextPage'] Property[key.name='cancelRefetch']",
+    message: 'Call fetchNextPage() with no cancelRefetch. With cancelRefetch: false, a call while page 1 loads again does nothing, so the next page does not load.',
+  },
+  {
+    selector: "CallExpression[callee.name='useForm'] > ObjectExpression > Property[key.name='values']",
+    message: 'Give the server data to the form in defaultValues, not values. With values, a refetch puts the new version under the edits of the user, and the save overwrites a change that the user did not see.',
+  },
+]
+
+// docs/frontend/server-state.md: the page leaves a deleted record before its detail query goes.
+const removeQueriesRules = [{
+  selector: "CallExpression[callee.property.name='removeQueries']",
+  message: 'A mutation hook does not remove the detail query: the open page then reads the record again and shows a 404. Call leaveDeletedRecord from @/lib/leave-deleted-record in the onSuccess of mutate on the page.',
+}]
+
+// docs/frontend.md, sections "Bundle size", "Links", and "Forms": search params, links, and form limits come from the contract.
+const searchParamRules = [{
+  selector: ":matches(Property[key.name='validateSearch'], VariableDeclarator[id.name=/search(Schema|Params)$/i]) > CallExpression[callee.property.name='object'] > ObjectExpression.arguments:first-child > Property:not([value.callee.property.name='catch'][value.arguments.0.name='undefined'])",
+  message: 'End each search param with .catch(undefined), so that a value that the contract refuses falls back to the default and the page still opens. Take the param schema from the contract, such as getUserListQueryPageNumberSchema.catch(undefined).',
+}]
+export const contractRules = [
+  {
+    selector: "JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > TemplateLiteral:not([quasis.0.value.raw=/^[a-z][a-z0-9+.-]*:/i])",
+    message: 'Do not build the path as a string. TypeScript does not check it. Give the path of the route in `to` and its params in `params`: <Link to="/users/$id" params={{ id }}>.',
+  },
+  {
+    selector: "CallExpression[callee.object.type='CallExpression'][callee.property.name='max'][arguments.0.type='Literal'], CallExpression[callee.object.type='CallExpression'][callee.property.name='min'][arguments.0.type='Literal']:not([arguments.0.value=1])",
+    message: 'Do not copy a limit of the contract. Read it from the generated Zod schema with stringWithMaxLengthOf, maxLengthOf, minimumOf, or maximumOf from @/lib/api-contract. The Server counts code points, but .max() counts UTF-16 units.',
+  },
+]
+
+// docs/frontend/code-style.md, "Dates and times", rule 4, and .agents/skills/writing-tests/SKILL.md: a date string is
+// midnight UTC, and the UTC date is not the date of the place.
+const dateStringRules = [{
+  selector: "NewExpression[callee.name='Date'][arguments.length=1][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/], CallExpression[callee.object.name='Date'][callee.property.name='parse'][arguments.0.value=/^\\d{4}-\\d{2}-\\d{2}$/]",
+  message: 'A date string is midnight UTC, which is the day before in a browser west of UTC. Show a date with no time with formatDate(parseDate(value), options) from @/lib/zoned-time.',
+}]
+const testTodayRules = [
+  {
+    selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+    message: 'Do not take the time from the clock of the machine. Set it with vi.useFakeTimers({ toFake: [\'Date\'] }) and vi.setSystemTime, and make the time from local parts, such as new Date(2026, 7, 15, 12).',
+  },
+  {
+    selector: "CallExpression[callee.property.name=/^(slice|substring)$/][callee.object.callee.property.name='toISOString']",
+    message: 'Do not take a date from the UTC date. From 00:00 UTC to local midnight in the Americas, it is one day after the local date. Make the date from local parts, or use todayAt(zone, now) from @/lib/zoned-time.',
+  },
+]
+
+// docs/frontend/client-state.md and code-style.md: TanStack Query holds the server state, React holds the client state,
+// and the UI is React Aria with the components of src/components/ui.
+const libraryImports = {
+  patterns: [
+    {
+      group: ['zustand', 'zustand/*', 'jotai', 'jotai/*', 'redux', '@reduxjs/toolkit', '@reduxjs/toolkit/*', 'react-redux', 'mobx', 'mobx-react*', 'valtio', 'valtio/*', 'recoil'],
+      message: 'Do not add a global store. Keep server data in TanStack Query, and client state in useState, the URL, or a React context (docs/frontend/client-state.md).',
+    },
+    {
+      group: ['@mui/*', 'antd', 'antd/*', '@chakra-ui/*'],
+      message: 'Do not add a second UI library. Use the components of @/components/ui, which build on React Aria.',
+    },
+  ],
+}
+
+// docs/frontend.md, section "Structure": the variants of components/ui live in *-variants.ts, and the hooks in use-*.ts.
+const variantRules = [{
+  selector: "CallExpression[callee.name='cva']:not(CallExpression[callee.name='withMergedClasses'] > CallExpression.arguments)",
+  message: 'Wrap the cva call in withMergedClasses from @/lib/utils. Then a direct call, such as buttonVariants({ variant: "outline" }), merges a base class and a variant class for the same CSS property.',
+}]
+const variantImportRules = [{
+  selector: "ImportDeclaration[source.value=/^@\\u002Fcomponents\\u002Fui\\u002F(?!use-)[^\\u002F]+$/]:not([source.value=/-variants$/]) > ImportSpecifier[imported.name=/(Variants$|^use[A-Z])/]",
+  message: 'Import the variants from the *-variants.ts file and a hook from the use-*.ts file of the component, such as buttonVariants from @/components/ui/button-variants.',
+}]
+
+// .agents/skills/frontend-feature/SKILL.md: one encoder quotes the text of a QueryKit filter.
+const queryKitTextRules = [{
+  selector: "Literal[value=/@=\\*/], TemplateElement[value.raw=/@=\\*/]",
+  message: 'Do not write a QueryKit contains filter by hand. A quote or a backslash in the text breaks it. Use containsText(field, text) from @/lib/querykit-text.',
+}]
+
+// .agents/skills/frontend-feature/SKILL.md: a table has a name, and a page does not move the focus when it opens.
+const tableLabelRules = [{
+  selector: "JSXOpeningElement[name.name='Table']:not(:has(JSXAttribute[name.name=/^aria-label(ledby)?$/], JSXSpreadAttribute))",
+  message: 'Give the table a name with aria-label, such as <Table aria-label="Users">. A screen reader reads the name when the user moves to the table.',
+}]
+const autoFocusRules = [{
+  selector: "JSXAttribute[name.name='autoFocus']:not(JSXElement[openingElement.name.name=/(Dialog|Drawer|Sheet|Popover)/] JSXAttribute)",
+  message: 'Do not move the focus when a page opens. The root layout moves the focus to the heading of the page, so a screen reader starts at the top. Use autoFocus only for a field in a dialog.',
+}]
+
+// docs/frontend.md, section "Sessions", and docs/frontend/code-style.md, sections "Components" and "Styles".
+const loginPageRules = [
+  {
+    selector: 'Literal[value=/^\\u002Fbff\\u002Flogin/], TemplateElement[value.raw=/^\\u002Fbff\\u002Flogin/]',
+    message: 'Go to the login only through the functions of src/domain/auth/apis/auth-actions.ts. A page always has a session, so it has no login link.',
+  },
+  {
+    selector: "JSXElement[openingElement.name.name=/^(Button|Link)$/] > JSXText[value=/^\\s*(log ?in|sign ?in)\\s*$/i]",
+    message: 'Do not add a Login button or a signed-out state to a page. The root route sends a visitor with no session to the login before a page shows.',
+  },
+]
+const componentRules = [
+  {
+    selector: "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='onClick']",
+    message: 'Use onPress on a React Aria Button, not onClick. onPress also takes a press of the keyboard and of a touch screen.',
+  },
+  {
+    selector: "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='disabled']",
+    message: 'Use isDisabled on a React Aria Button, not disabled. For a button that becomes unavailable while it has the focus, use aria-disabled and ignore the press.',
+  },
+  {
+    selector: "JSXOpeningElement[name.name=/Trigger$/] > JSXAttribute[name.name='render']",
+    message: 'Do not use a render prop on a trigger. Put the trigger and its overlay as children of the trigger component, such as a Button and a DropdownMenu in a DropdownMenuTrigger.',
+  },
+]
+const paletteColorRules = [{
+  selector: "Literal[value=/(^|[\\s:])(bg|text|border|ring|fill|stroke)-((red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\\d|black\\b|white\\b)/], TemplateElement[value.raw=/(^|[\\s:])(bg|text|border|ring|fill|stroke)-((red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|gray|zinc|neutral|stone)-\\d|black\\b|white\\b)/]",
+  message: 'Use a theme token, such as bg-muted, text-muted-foreground, or border-primary/20. The dark theme does not change a fixed palette color.',
+}]
+const toastImports = {
+  paths: [
+    { name: 'sonner', message: 'Show a toast with Notification.success, error, info, or warning from @/components/notification.' },
+    { name: 'react-aria-components/Toast', message: 'Show a toast with Notification.success, error, info, or warning from @/components/notification.' },
+    {
+      name: 'react-aria-components',
+      importNames: ['UNSTABLE_Toast', 'UNSTABLE_ToastContent', 'UNSTABLE_ToastQueue', 'UNSTABLE_ToastRegion'],
+      message: 'Show a toast with Notification.success, error, info, or warning from @/components/notification.',
+    },
+  ],
+}
+
+export const spaChecksPlugin = {
+  rules: {
+    'generated-clients': restrictedImports,
+    'dto-types': restrictedSyntax,
+    'toast-count': restrictedSyntax,
+    'test-selectors': restrictedSyntax,
+    'task-selectors': restrictedSyntax,
+    'login-url': restrictedSyntax,
+    'builder-imports': restrictedImports,
+    'code-style': restrictedSyntax,
+    'no-barrel': restrictedSyntax,
+    'kebab-case-file': kebabCaseFileRule,
+    'permission-check': restrictedSyntax,
+    'query-rules': restrictedSyntax,
+    'remove-queries': restrictedSyntax,
+    'search-params': restrictedSyntax,
+    'contract-values': restrictedSyntax,
+    'date-strings': restrictedSyntax,
+    'test-today': restrictedSyntax,
+    'library-imports': restrictedImports,
+    'variants': restrictedSyntax,
+    'variant-imports': restrictedSyntax,
+    'querykit-text': restrictedSyntax,
+    'table-label': restrictedSyntax,
+    'no-autofocus': restrictedSyntax,
+    'login-page': restrictedSyntax,
+    'components': restrictedSyntax,
+    'palette-colors': restrictedSyntax,
+    'toast-imports': restrictedImports,
+  },
+}
+
 export default tseslint.config(
   // Kubb writes src/api/generated (and one sibling folder for each other API version). Run `pnpm generate:api` to change it.
-  { ignores: ['dist', 'dist-functional', 'src/api/generated*', 'tools/eslint/anti-slop/**'] },
+  { ignores: ['dist', 'dist-functional', 'src/api/generated*', 'src/routeTree.gen.ts', 'tools/eslint/anti-slop/**'] },
+  {
+    linterOptions: { noInlineConfig: true },
+  },
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['src/lib/request-failure.ts', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
@@ -612,7 +925,10 @@ export default tseslint.config(
       'import-x': importX,
     },
     rules: {
-      ...reactHooks.configs.recommended.rules,
+      'react-hooks/rules-of-hooks': 'error',
+      'react-hooks/exhaustive-deps': 'warn',
+      // docs/frontend/client-state.md, "Calculate, do not store".
+      'react-hooks/set-state-in-effect': 'error',
       'react-refresh/only-export-components': [
         'error',
         { allowConstantExport: true },
@@ -645,8 +961,109 @@ export default tseslint.config(
   },
   {
     files: ['**/*.{ts,tsx}'],
-    ignores: ['src/routeTree.gen.ts'],
     rules: { 'max-lines': ['error', 1000] },
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    plugins: { spa: spaChecksPlugin },
+    rules: { 'spa/dto-types': ['error', ...dtoTypeRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/consistent-type-definitions': ['error', 'interface'],
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+      'no-nested-ternary': 'error',
+      'spa/code-style': ['error', ...codeStyleRules],
+      'spa/kebab-case-file': 'error',
+      'spa/library-imports': ['error', libraryImports],
+      'spa/variant-imports': ['error', ...variantImportRules],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: {
+      'spa/permission-check': ['error', ...permissionCheckRules],
+      'spa/query-rules': ['error', ...queryRules],
+      'server-state/query-fn-passes-signal': 'error',
+    },
+  },
+  {
+    // A .d.ts file declares the default export of a module that Vite loads, such as an SVG.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.d.ts'],
+    rules: { 'import-x/no-default-export': 'error' },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/api-contract.ts', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/contract-values': ['error', ...contractRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/zoned-time.ts'],
+    rules: { 'spa/date-strings': ['error', ...dateStringRules] },
+  },
+  {
+    files: ['src/**/*.test.{ts,tsx}'],
+    rules: { 'spa/test-today': ['error', ...testTodayRules] },
+  },
+  {
+    files: ['src/routes/**/*.{ts,tsx}'],
+    rules: { 'spa/search-params': ['error', ...searchParamRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/querykit-text.ts', 'src/components/filter-builder/**', 'src/**/*.test.{ts,tsx}'],
+    rules: { 'spa/querykit-text': ['error', ...queryKitTextRules] },
+  },
+  {
+    files: ['src/**/*.tsx'],
+    ignores: ['src/components/ui/**', 'src/**/*.test.tsx'],
+    rules: { 'spa/table-label': ['error', ...tableLabelRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/components': ['error', ...componentRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/domain/auth/apis/auth-actions.ts', 'src/routes/__root.tsx', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/login-page': ['error', ...loginPageRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/ui/**', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/palette-colors': ['error', ...paletteColorRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/notification.ts', 'src/components/toaster.tsx', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/toast-imports': ['error', toastImports] },
+  },
+  {
+    files: ['src/routes/**/*.tsx'],
+    rules: { 'spa/no-autofocus': ['error', ...autoFocusRules] },
+  },
+  {
+    files: ['src/components/ui/*-variants.ts'],
+    rules: { 'spa/variants': ['error', ...variantRules] },
+  },
+  {
+    files: ['src/**/apis/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: { 'spa/remove-queries': ['error', ...removeQueriesRules] },
+  },
+  {
+    files: ['src/**/index.ts'],
+    rules: { 'spa/no-barrel': ['error', ...barrelRules] },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/domain/*/apis/**', 'src/examples/*/apis/**', 'src/lib/**', 'src/main.tsx', 'src/**/*.test.{ts,tsx}', 'src/test/**'],
+    rules: { 'spa/generated-clients': ['error', generatedClientRules] },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
@@ -683,6 +1100,8 @@ export default tseslint.config(
   {
     files: ['tests/**/*.ts'],
     rules: {
+      'spa/test-selectors': ['error', ...testSelectorRules],
+      'spa/login-url': ['error', ...loginUrlRules],
       'playwright/no-page-action': ['error', stringSelectorMessage],
       'no-restricted-syntax': ['error', ...testFileRules],
     },
@@ -695,8 +1114,17 @@ export default tseslint.config(
     },
   },
   {
+    files: ['tests/**/*.tasks.ts'],
+    rules: { 'spa/task-selectors': ['error', ...taskSelectorRules] },
+  },
+  {
+    files: ['tests/support/builders/**/*.ts'],
+    rules: { 'spa/builder-imports': ['error', builderImportRules] },
+  },
+  {
     files: ['tests/**/*.spec.ts'],
     rules: {
+      'spa/toast-count': ['error', ...toastCountRules],
       'no-restricted-syntax': ['error', ...testFileRules, ...specFileRules],
       'no-restricted-imports': [
         'error',

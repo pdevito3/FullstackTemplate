@@ -11,6 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 
+const sortIcons = { asc: ArrowUp01Icon, desc: ArrowDown01Icon }
+
 interface DataTableColumnHeaderProps<TData, TValue>
   extends React.HTMLAttributes<HTMLDivElement> {
   column: Column<TData, TValue>
@@ -26,18 +28,14 @@ function DataTableColumnHeader<TData, TValue>({
     return <div className={cn(className)}>{title}</div>
   }
 
+  const sorted = column.getIsSorted()
+
   return (
     <div className={cn("flex items-center space-x-2", className)}>
       <DropdownMenuTrigger>
         <Button variant="ghost" size="sm" className="-ml-3 h-8">
           <span>{title}</span>
-          {column.getIsSorted() === "desc" ? (
-            <HugeiconsIcon icon={ArrowDown01Icon} className="size-4" />
-          ) : column.getIsSorted() === "asc" ? (
-            <HugeiconsIcon icon={ArrowUp01Icon} className="size-4" />
-          ) : (
-            <HugeiconsIcon icon={ArrowUpDownIcon} className="size-4" />
-          )}
+          <HugeiconsIcon icon={sorted ? sortIcons[sorted] : ArrowUpDownIcon} className="size-4" />
         </Button>
         <DropdownMenu placement="bottom start" className="w-auto">
           <DropdownMenuItem textValue="Asc" onAction={() => column.toggleSorting(false)}>

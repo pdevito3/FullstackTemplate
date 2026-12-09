@@ -156,6 +156,14 @@ const countries = [
   { value: 'ch', label: 'Switzerland' },
 ]
 
+function statusVariant(status: string) {
+  if (status === 'Active') return 'default'
+
+  if (status === 'Pending') return 'secondary'
+
+  return 'outline'
+}
+
 function ComponentsPage() {
   const [date, setDate] = useState<CalendarDate | null>(todayAt(browserTimeZone(), new Date()))
   const [isCollapsibleOpen, setIsCollapsibleOpen] = useState(false)
@@ -693,7 +701,7 @@ function ComponentsPage() {
                         <TableCell className="font-medium">{row.name}</TableCell>
                         <TableCell className="whitespace-nowrap">{row.email}</TableCell>
                         <TableCell className="whitespace-nowrap">
-                          <Badge variant={row.status === 'Active' ? 'default' : row.status === 'Pending' ? 'secondary' : 'outline'}>
+                          <Badge variant={statusVariant(row.status)}>
                             {row.status}
                           </Badge>
                         </TableCell>

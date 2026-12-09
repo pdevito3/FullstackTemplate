@@ -1,6 +1,6 @@
 import {
-  CalendarDate,
-  CalendarDateTime,
+  type CalendarDate,
+  type CalendarDateTime,
   fromAbsolute,
   getLocalTimeZone,
   toCalendarDate,
@@ -154,6 +154,12 @@ interface FormatInstantOptions
   showZone?: boolean
 }
 
+function timeZoneNameFor(isRepeatedTime: boolean, showZone: boolean) {
+  if (isRepeatedTime) return 'shortOffset'
+
+  return showZone ? 'short' : undefined
+}
+
 /**
  * Formats an instant in the zone of its place. A time in the repeated fall hour shows its offset, for example
  * `1:30 AM GMT-5`, because the place shows the same wall clock time twice.
@@ -165,7 +171,7 @@ export function formatInstant(
   locale?: string,
 ): string {
   const isRepeatedTime = options.hour !== undefined && isRepeatedAt(instant, zone)
-  const timeZoneName = isRepeatedTime ? 'shortOffset' : showZone ? 'short' : undefined
+  const timeZoneName = timeZoneNameFor(isRepeatedTime, showZone)
 
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: zone, timeZoneName }).format(instant)
 }

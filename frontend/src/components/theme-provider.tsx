@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { ThemeProviderContext, type Theme } from "@/components/theme-context"
 
-type ThemeProviderProps = {
+interface ThemeProviderProps {
   children: React.ReactNode
   defaultTheme?: Theme
   storageKey?: string

@@ -346,7 +346,7 @@ test.describe('the invites of a tenant admin', () => {
 
     await expect(users.at.cell('old@example.com', 'Revoked')).toBeVisible()
     await expect(users.at.toast('Invite revoked')).toBeVisible()
-    await expect(users.at.toasts).toHaveCount(1)
+    expect(await users.at.toasts.count()).toBe(1)
     await expect(users.at.invitesHeading).toBeFocused()
   })
 
@@ -363,7 +363,7 @@ test.describe('the invites of a tenant admin', () => {
     await users.confirmRevoke(id)
 
     await expect(users.at.toast(message)).toBeVisible()
-    await expect(users.at.toasts).toHaveCount(1)
+    expect(await users.at.toasts.count()).toBe(1)
     await expect(users.at.cell('old@example.com', 'Claimed')).toBeVisible()
     await expect(users.at.invitesHeading).toBeFocused()
   })

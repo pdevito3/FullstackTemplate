@@ -21,6 +21,7 @@ const CheckboxGroup = AriaCheckboxGroup
 
 const Checkbox = ({ className, children, ...props }: AriaCheckboxProps) => (
   <AriaCheckbox
+    data-slot="checkbox"
     className={composeRenderProps(className, (className) =>
       cn(
         "group/checkbox flex items-center gap-x-2",

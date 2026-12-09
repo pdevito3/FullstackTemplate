@@ -1,8 +1,8 @@
 import { CalendarDateTime } from '@internationalized/date'
 import * as z from 'zod'
 
-import { workshopForCreationDtoSchema } from '@/api/generated/models/zod/workshop-for-creation-dto'
-import { workshopForUpdateDtoSchema } from '@/api/generated/models/zod/workshop-for-update-dto'
+import type { workshopForCreationDtoSchema } from '@/api/generated/models/zod/workshop-for-creation-dto'
+import type { workshopForUpdateDtoSchema } from '@/api/generated/models/zod/workshop-for-update-dto'
 import type { WorkshopForUpdateDto } from '@/api/generated/models/types/workshop-for-update-dto'
 import { maximumOf, maxLengthOf, minimumOf, stringWithMaxLengthOf } from '@/lib/api-contract'
 import { instantAt, type TimeZone } from '@/lib/zoned-time'

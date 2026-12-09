@@ -21,7 +21,7 @@ An operator opens the BackWave dashboard of the background jobs at `/backwave`. 
 
 Preconditions:
 
-- `doctor.sh` exits with 0, and the stack uses ZeroFactor. The recipe signs in on the ZeroFactor page itself, because `login()` expects the SPA after the login.
+- `doctor.sh` exits with 0, and the stack uses ZeroFactor. The recipe signs in with `signIn()`, because `login()` expects the SPA after the login. ZeroFactor gives the session the operator subject. DuendeDemo has no operator.
 - The `server` resource serves requests: the role `All`, the default, or `Api` in a stack with `SplitServer=true`. Only a role that serves requests serves the dashboard.
 
 - **Login.** Run `page.goto('/backwave', { waitUntil: 'commit' })`. The browser goes to the IdP. Click `[data-testid="user-admin@example.com"]`. The browser comes back to `/backwave`, and the heading `Overview` shows.

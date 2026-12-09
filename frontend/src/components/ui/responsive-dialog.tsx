@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button"
 import {
   DialogDescriptionContext,
   useDialogDescriptionId,
-} from "@/components/ui/dialog-description"
+} from "@/components/ui/use-dialog-description"
 
 function ResponsiveDialogTrigger({ ...props }: DialogTriggerPrimitiveProps) {
   return (
@@ -45,7 +45,7 @@ function ResponsiveDialogClose({
   )
 }
 
-type ScrollPadding = { top: number; bottom: number }
+interface ScrollPadding { top: number; bottom: number }
 
 const ScrollPaddingContext = React.createContext<React.Dispatch<React.SetStateAction<ScrollPadding>> | null>(null)
 

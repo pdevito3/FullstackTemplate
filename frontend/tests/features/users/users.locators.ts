@@ -31,6 +31,9 @@ export const users = (page: Page) => {
       page.getByRole('group', { name: `Actions for ${name}` }).getByRole('button', { name: label, exact: true }),
     roleDialog,
     roleCheckbox: (label: string) => roleDialog.getByRole('checkbox', { name: label, exact: true }),
+    // React Aria hides the input of a checkbox under its label. The label is the box that the user sees and clicks.
+    roleCheckboxLabel: (label: string) =>
+      roleDialog.locator('[data-slot="checkbox"]').filter({ has: page.getByRole('checkbox', { name: label, exact: true }) }),
     keepRole: roleDialog.getByRole('button', { name: 'Keep roles', exact: true }),
     confirmRole: roleDialog.getByRole('button', { name: 'Change roles', exact: true }),
     deleteDialog,

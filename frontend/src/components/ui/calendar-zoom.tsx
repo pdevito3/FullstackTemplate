@@ -24,6 +24,12 @@ import { layoutClassNames, type CalendarLayout } from "@/components/ui/calendar-
 
 type CalendarView = "days" | "months" | "years"
 
+const zoomOutLabels = {
+  days: "Select month",
+  months: "Select year",
+  years: undefined,
+} satisfies Record<CalendarView, string | undefined>
+
 interface CalendarZoomContextValue {
   view: CalendarView
   setView: (view: CalendarView) => void
@@ -377,13 +383,7 @@ const CalendarHeadingZoomable = ({ layout, ...props }: CalendarHeadingZoomablePr
           zoomContext?.view !== "years" && "cursor-pointer hover:bg-muted"
         )}
         isDisabled={zoomContext?.view === "years"}
-        aria-label={
-          zoomContext?.view === "days"
-            ? "Select month"
-            : zoomContext?.view === "months"
-              ? "Select year"
-              : undefined
-        }
+        aria-label={zoomContext ? zoomOutLabels[zoomContext.view] : undefined}
       >
         {getHeadingText()}
       </AriaButton>

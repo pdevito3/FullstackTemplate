@@ -2,7 +2,7 @@ import { ESLint, Linter } from 'eslint'
 import tseslint from 'typescript-eslint'
 import { describe, expect, it } from 'vitest'
 import antiSlop from './tools/eslint/anti-slop/index.ts'
-import { antiSlopRules, armWaitFirstRule, codeToWordsRules, lateWaitMessage, noPageActionRule, serverStatePlugin, stringSelectorMessage } from './eslint.config.js'
+import { antiSlopRules, armWaitFirstRule, codeToWordsRules, contractRules, lateWaitMessage, noPageActionRule, permissionCheckRules, serverStatePlugin, spaChecksPlugin, stringSelectorMessage } from './eslint.config.js'
 
 const pageAction = "import type { Page } from '@playwright/test'\nexport const save = (page: Page) => page.click('#save')\n"
 
@@ -368,6 +368,28 @@ export function listKey(params: RecordListParams) {
   })
 })
 
+describe('server-state/query-fn-passes-signal', () => {
+  const withClient = (body) => `import { getRecord } from '@/api/generated/records/clients/get-record'\nimport { readLocal } from './read-local'\n${body}`
+
+  it('reports a generated client that the query function calls with no signal, and the client as the query function', () => {
+    const code = withClient(`export const a = queryOptions({ queryKey: RecordKeys.detail(id), queryFn: () => getRecord({ path: { id } }) })
+export const b = queryOptions({ queryKey: RecordKeys.all, queryFn: getRecord })`)
+
+    expect(serverStateMessages(code)).toEqual([
+      'query-fn-passes-signal: Give the signal of the query to the client',
+      'query-fn-passes-signal: Do not give the client itself as the query function. It takes the query context as its options. Write `queryFn: ({ signal }) => getRecord({ ...',
+    ])
+  })
+
+  it('takes a client that gets the signal, and a function that is not a generated client', () => {
+    const code = withClient(`export const a = queryOptions({ queryKey: RecordKeys.detail(id), queryFn: ({ signal }) => getRecord({ path: { id }, signal }) })
+export const b = queryOptions({ queryKey: RecordKeys.all, queryFn: () => readLocal() })
+export const c = queryOptions({ queryKey: RecordKeys.all, queryFn: readLocal })`)
+
+    expect(serverStateMessages(code)).toEqual([])
+  })
+})
+
 describe('words made from a code', () => {
   // The config of the app, so that a later block that replaces no-restricted-syntax for one of these files fails the test
   // Most of these files are not on disk, so the TypeScript program of messages/failure-text does not have them.
@@ -523,4 +545,100 @@ describe('anti-slop rules', { timeout: 60_000 }, () => {
       expect(config.rules[rule]?.[0], rule).toBe(2)
   })
 
+})
+
+describe('inline config', { timeout: 60_000 }, () => {
+  const effectCopy = `import { useEffect, useState } from 'react'
+
+export function useQuad(value: number) {
+  const [quad, setQuad] = useState(0)
+  useEffect(() => {
+    setQuad(value * 4)
+  }, [value])
+
+  return quad
+}
+`
+  const problemsOf = async (code) => {
+    const eslint = new ESLint({
+      cwd: import.meta.dirname,
+      overrideConfig: { languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } } },
+    })
+    const [result] = await eslint.lintText(code, { filePath: 'src/components/query-error.tsx' })
+    return result.messages.map((message) => message.ruleId ?? `${message.severity === 1 ? 'warning' : 'error'}: ${message.message.split(' has ')[0]}`)
+  }
+
+  it.each([
+    '/* eslint-disable */',
+    '/* eslint-disable react-hooks/set-state-in-effect */',
+    '// eslint-disable-next-line react-hooks/set-state-in-effect',
+    '/* eslint react-hooks/set-state-in-effect: "off" */',
+    '/* eslint react-hooks/set-state-in-effect: 0x0 */',
+    '/* eslint react-hooks/set-state-in-effect: 0.0 */',
+    '/* eslint react-hooks/set-state-in-effect: -0 */',
+    '/* eslint react-hooks/set-state-in-effect: 0e0 */',
+  ])('does not turn off a rule with %s, and warns on the comment', async (comment) => {
+    const code = comment.startsWith('// eslint-disable-next-line')
+      ? effectCopy.replace('    setQuad', `    ${comment}\n    setQuad`)
+      : `${comment}\n${effectCopy}`
+
+    expect(await problemsOf(code)).toEqual(expect.arrayContaining([`warning: '${comment}'`, 'react-hooks/set-state-in-effect']))
+  })
+})
+
+const syntaxReports = (rule, rules, code) => new Linter({ configType: 'flat' })
+  .verify(code, [{
+    files: ['**/*.tsx'],
+    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { spa: spaChecksPlugin },
+    rules: { [`spa/${rule}`]: ['error', ...rules] },
+  }], 'src/plant.tsx')
+  .map((message) => message.line)
+
+describe('spa/contract-values', () => {
+  it('refuses a route path built as a string, and takes a URL with a scheme', () => {
+    const code = `export const links = (id: string, email: string, phone: string, site: string) => [
+  <a href={\`/users/\${id}\`}>User</a>,
+  <a href={\`mailto:\${email}\`}>Mail</a>,
+  <a href={\`tel:\${phone}\`}>Call</a>,
+  <a href={\`https://\${site}/help\`}>Help</a>,
+]
+`
+
+    expect(syntaxReports('contract-values', contractRules, code)).toEqual([2])
+  })
+})
+
+describe('spa/permission-check', () => {
+  it('refuses a check for a named permission, and takes an edit of a list of permissions', () => {
+    const code = `export const views = (me: { permissions: string[] }, permissions: string[], removed: string) => [
+  me.permissions.includes('manage_users'),
+  permissions.some((p) => p === 'manage_users'),
+  me.permissions.find((p) => p.startsWith('manage')),
+  permissions.every((p) => p !== \`manage_users\`),
+  permissions.filter((p) => p !== removed),
+  permissions.find((p) => p === removed),
+  permissions.filter((p) => p.trim() !== ''),
+]
+`
+
+    expect(syntaxReports('permission-check', permissionCheckRules, code)).toEqual([2, 3, 4, 5])
+  })
+})
+
+describe('spa/kebab-case-file', () => {
+  const misnamed = (filename) => new Linter({ configType: 'flat' })
+    .verify('export const a = 1\n', [{ files: ['**/*.{ts,tsx}'], plugins: { spa: spaChecksPlugin }, rules: { 'spa/kebab-case-file': 'error' } }], filename)
+    .some((message) => message.ruleId === 'spa/kebab-case-file')
+
+  it('takes the file names of TanStack Router and refuses a name that is not kebab case', () => {
+    const routes = ['__root.tsx', '_layout.tsx', 'users/$id.tsx', 'rooms/$roomId/beds/$bedId.tsx', 'files/$.tsx', 'posts.$id.tsx', 'users/$id.edit.tsx', '(admin)/user-list.tsx', 'posts_.$id.tsx', '$id_.tsx', '-components.tsx', '{-$lang}.tsx', 'posts[.]json.tsx', 'post-{$postId}.tsx', '{$id}-edit.tsx', 'files.{$}.tsx', '$user_id.tsx']
+
+    expect(routes.filter((name) => misnamed(`src/routes/${name}`))).toEqual([])
+    expect(['src/components/UserCard.tsx', 'src/routes/UserList.tsx', 'src/routes/$Id.tsx'].filter((name) => misnamed(name))).toEqual([
+      'src/components/UserCard.tsx',
+      'src/routes/UserList.tsx',
+      'src/routes/$Id.tsx',
+    ])
+  })
 })

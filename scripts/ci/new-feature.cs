@@ -7,10 +7,7 @@
 //   dotnet run scripts/ci/new-feature.cs -- --examples remove
 // example:end
 //
-// The tools: git, the .NET SDK, Docker, and buf.
-// example:start
-// With --examples remove, also pnpm.
-// example:end
+// The tools: git, the .NET SDK, Docker, buf, and pnpm.
 
 #:include job.cs
 
@@ -21,12 +18,10 @@ Dictionary<string, Step[]> examples = new()
 {
     ["keep"] = [],
     // example:start
-    // scripts/remove-examples.cs builds the SPA again, so this choice needs pnpm
     ["remove"] =
     [
         new("Remove the examples", copy =>
         {
-            copy.RequireTool("pnpm", "--version", "Install pnpm: https://pnpm.io/installation");
             copy.Run("dotnet", "run", "scripts/remove-examples.cs");
             copy.CommitAll("Remove the examples");
         }),
@@ -61,6 +56,7 @@ return Job.Run("new-feature",
     {
         copy.RequireTool("buf", "--version", "Install the buf version that .github/workflows/ci.yml names: https://buf.build/docs/cli/installation/");
         copy.RequireTool("docker", "info", "The .NET tests start Postgres with Testcontainers. Start Docker.");
+        copy.RequireTool("pnpm", "--version", "Install pnpm: https://pnpm.io/installation");
     }),
     .. examplesSteps,
     new("Generate the sample features", GenerateSamples),
@@ -92,6 +88,11 @@ return Job.Run("new-feature",
         copy.Run("git", "clean", "--force", "-d", "--quiet");
     }),
     new("Lint the gRPC contract", copy => copy.Run("buf", "lint")),
+    new("Lint the frontend", copy =>
+    {
+        copy.RunIn("frontend", "pnpm", "install", "--frozen-lockfile");
+        copy.RunIn("frontend", "pnpm", "lint");
+    }),
     new("Build the solution", copy => copy.Run("dotnet", "build", "FullstackTemplate.slnx", "-p:OpenApiGenerateDocuments=false")),
     new("Run the .NET tests", copy => copy.Run("dotnet", "test", "--solution", "FullstackTemplate.slnx", "--no-build", "-p:OpenApiGenerateDocuments=false", "-p:SkipBffTests=true")),
 ]);

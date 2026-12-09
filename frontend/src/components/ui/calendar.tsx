@@ -1,6 +1,6 @@
 "use client"
 
-import { useContext, useState, useEffect, useCallback, useId } from "react"
+import { useContext, useState, useCallback, useId } from "react"
 import { CalendarDate } from "@internationalized/date"
 import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -289,12 +289,15 @@ function JollyCalendar({
     return todayAt(timeZone, new Date())
   })
 
-  // Sync focusedValue when value changes externally
-  useEffect(() => {
+  const [prevValue, setPrevValue] = useState(value)
+
+  if (value !== prevValue) {
+    setPrevValue(value)
+
     if (value) {
       setFocusedValue(new CalendarDate(value.year, value.month, value.day))
     }
-  }, [value])
+  }
 
   const handleQuickSelect = useCallback((date: CalendarDate) => {
     // Update focused value to navigate calendar view to selected date

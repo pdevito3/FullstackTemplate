@@ -3,7 +3,7 @@ export default async ({ page, step, capture, settle, expect, login }) => {
   const breadcrumb = page.getByRole('navigation', { name: 'breadcrumb', exact: true })
   // The layout has a Toggle Sidebar button in the header and a rail with the same name. Use the header one.
   const toggleSidebar = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).first()
-  const announcement = page.getByTestId('page-announcement')
+  const announcement = (title) => page.getByRole('status').filter({ hasText: new RegExp(`^${title}$`) })
 
   await step('log in', () => login())
 
@@ -34,7 +34,7 @@ export default async ({ page, step, capture, settle, expect, login }) => {
     await expect(breadcrumb).toHaveText('About')
     await expect(page.getByRole('heading', { name: 'About', level: 1 })).toBeVisible()
     await expect(about).toBeFocused()
-    await expect(announcement).toHaveText('About')
+    await expect(announcement('About')).toBeAttached()
   })
   await capture('about')
 
@@ -108,7 +108,7 @@ export default async ({ page, step, capture, settle, expect, login }) => {
     await expect(breadcrumb).toHaveText('About')
     await expect(mobileSidebar).toHaveCount(0)
     await expect(toggleSidebar).toBeFocused()
-    await expect(announcement).toHaveText('About')
+    await expect(announcement('About')).toBeAttached()
   })
   await capture('mobile-about', { fullPage: false })
 }

@@ -11,16 +11,15 @@ const isLive = (r) => {
   return url.pathname.startsWith('/backwave') && url.searchParams.get('live') === '1'
 }
 
-export default async ({ page, step, capture, expect, login, logout, stack }) => {
+export default async ({ page, step, capture, expect, login, signIn, logout, stack }) => {
   await step('anonymous: /backwave goes to the login of the IdP, and the login comes back to the dashboard', async () => {
     await page.goto('/backwave', { waitUntil: 'commit' })
     await page.waitForURL((u) => u.origin !== new URL(stack.urls.web).origin, { waitUntil: 'domcontentloaded' })
     if (stack.authProvider.toLowerCase() !== 'zerofactor') {
-      // login() expects the SPA after the login. For another IdP, sign in on its form here.
-      throw new Error(`The recipe signs in at ZeroFactor only. The stack uses ${stack.authProvider}.`)
+      throw new Error(`The dashboard needs an operator, and ${stack.authProvider} has none. Use ZeroFactor.`)
     }
     const live = page.waitForResponse(isLive)
-    await page.locator('[data-testid="user-admin@example.com"]').click({ timeout: 30_000 })
+    await signIn()
     await page.waitForURL((u) => u.origin === new URL(stack.urls.web).origin && u.pathname === '/backwave')
     await expect(page.getByRole('heading', { name: 'Overview', level: 1 })).toBeVisible()
     const stream = await live
@@ -77,7 +76,9 @@ export default async ({ page, step, capture, expect, login, logout, stack }) => 
   await capture('tenant-job-succeeded', { sweep: false })
 
   await step('operator: the page of the job gives its state and its tenant', async () => {
-    await page.locator('tbody tr').first().getByRole('link').first().click()
+    const jobRow = page.locator('tbody tr')
+    await expect(jobRow).toHaveCount(1)
+    await jobRow.getByRole('link').first().click()
     await expect(page.getByRole('heading', { name: /^Job /, level: 1 })).toBeVisible()
     await expect(page.getByText('Succeeded').first()).toBeVisible()
     await expect(page.getByText(tenant.id).first()).toBeVisible()

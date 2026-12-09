@@ -281,14 +281,23 @@ function enclosingCode(text) {
   )
   const blocks = []
   const open = []
-  let statementStart = 0
+  // Each offset where the start of the statement changes, with the new start.
+  const statementStarts = [[0, 0]]
+  const startStatement = (at, start) => statementStarts.push([at, start])
   for (let i = 0; i < code.length; i++) {
+    const statementStart = statementStarts.at(-1)[1]
     if (code[i] === '{') {
-      open.push({ start: statementStart, open: i, isType: typeKeyword.test(code.slice(statementStart, i)) })
-      statementStart = i + 1
+      const head = code.slice(statementStart, i)
+      // A brace after => is in an expression, such as a pattern or a lambda in an expression-bodied member. The
+      // statement goes on after it.
+      open.push({ start: statementStart, open: i, isType: typeKeyword.test(head), inExpression: head.includes('=>') })
+      startStatement(i + 1, i + 1)
+    } else if (code[i] === '}' && open.length > 0) {
+      const block = open.pop()
+      blocks.push({ ...block, close: i })
+      startStatement(i + 1, block.inExpression ? block.start : i + 1)
     } else if (code[i] === '}' || code[i] === ';') {
-      if (code[i] === '}' && open.length > 0) blocks.push({ ...open.pop(), close: i })
-      statementStart = i + 1
+      startStatement(i + 1, i + 1)
     }
   }
   const lineStarts = [0, ...[...code.matchAll(/\n/g)].map((match) => match.index + 1)]
@@ -296,7 +305,7 @@ function enclosingCode(text) {
     const offset = lineStarts[number - 1]
     const holders = blocks.filter((block) => block.open < offset && offset <= block.close).sort((a, b) => a.open - b.open)
     const member = holders.find((block) => !block.isType)
-    const statement = code.slice(0, offset).search(/[^;{}]*$/)
+    const statement = statementStarts.findLast(([at]) => at <= offset)[1]
     return [
       ...holders.filter((block) => block.isType).map((block) => text.slice(block.start, block.open)),
       member ? text.slice(member.start, member.close + 1) : '',

@@ -49,7 +49,11 @@ const store = `namespace FullstackTemplate.Bff.Sessions;
 
 public class Store
 {
-    public Task CreateAsync() => Task.CompletedTask;
+    public Task CreateAsync() => Run(async () =>
+        {
+            await Task.Yield();
+        },
+        () => Task.FromResult(true));
 
     public Task ReadAsync() => Task.CompletedTask;
 }
@@ -249,7 +253,8 @@ describe('check-model-sync', () => {
       'a change in PrepareWrite': [appDbContextPath, 'return deleted;', 'return deleted.AsReadOnly();'],
       'a BackWave bump': ['Directory.Packages.props', '"BackWave" Version="1.9.0"', '"BackWave" Version="1.10.0"'],
       'a change in a method of a class that the record names': ['FullstackTemplate.Bff/Sessions/Store.cs', 'return Task.CompletedTask;', 'return Task.Delay(1);'],
-      'a change in a named method': ['FullstackTemplate.Bff/Sessions/Store.cs', 'CreateAsync() => Task.CompletedTask', 'CreateAsync() => Task.Delay(1)'],
+      'a change in a named method': ['FullstackTemplate.Bff/Sessions/Store.cs', 'await Task.Yield();', 'await Task.Delay(1);'],
+      'a change after a lambda in a named expression-bodied method': ['FullstackTemplate.Bff/Sessions/Store.cs', 'Task.FromResult(true)', 'Task.FromResult(false)'],
     }
     const counted = {
       'a new DbSet in AppDbContext.cs': [],
@@ -261,6 +266,7 @@ describe('check-model-sync', () => {
       'a BackWave bump': ['object-storage-lifecycle'],
       'a change in a method of a class that the record names': ['bff-session-lifecycle'],
       'a change in a named method': ['bff-session-lifecycle'],
+      'a change after a lambda in a named expression-bodied method': ['bff-session-lifecycle'],
     }
 
     for (const [name, [path, from, to]] of Object.entries(changes)) {

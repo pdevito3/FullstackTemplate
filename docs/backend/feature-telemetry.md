@@ -52,7 +52,7 @@ Write telemetry to answer a question that a person asks during an incident. If n
 | Which requests of a feature were slow, and why? | The exemplars of `app.request.duration`, then their traces. See [Exemplars](../telemetry.md#exemplars). | Nothing for the exemplars. Tag the ids (rule 2) and the queries (rule 1), so that the trace tells why. |
 | Which tenants, users, or agents had this error? | The `app.caller.*` tags | Nothing. `CallerIdentityBehavior` adds them. |
 | Which entities had this error? | Span tags such as `app.user_id` | Tag the feature span with the ids (rule 2). |
-| What did tenant X do in the last hour? | A search for the tenant id: `dotnet aspire otel spans server --search <id>` | Nothing for the caller tags. Tag the entity ids (rule 2). |
+| What did tenant X do in the last hour? | A search for the tenant id: `dotnet aspire otel spans server --search <id> --apphost FullstackTemplate.AppHost` | Nothing for the caller tags. Tag the entity ids (rule 2). |
 | What happened to entity X yesterday? | Logs with the id as a property | Log each state change (rule 3). |
 | Did the code take a fallback, skip an item, or return a partial result? | `Warning` log, span event | Log each degraded path (rule 4). |
 | Did the rate of an outcome change after a deploy? | A metric, compared by `service.version` | Add a business metric (rule 8). |
@@ -240,9 +240,9 @@ Do these steps after each change to the telemetry of a feature. The `aspire-tele
 
 1. Start the stack with the `aspire-cli` skill.
 2. Send the request through the UI or the API. Also send one request that fails.
-3. Find the trace with `dotnet aspire otel traces server`. Get its trace id.
-4. Read the spans with `dotnet aspire otel spans --trace-id <id>`. Make sure that the feature span has the id tags, and that each SQL span has a `SQL:` name.
-5. Read the logs with `dotnet aspire otel logs --trace-id <id>`. Make sure that each log has a `CallSite` and has no personal data.
+3. Find the trace with `dotnet aspire otel traces server --apphost FullstackTemplate.AppHost`. Get its trace id.
+4. Read the spans with `dotnet aspire otel spans --trace-id <id> --apphost FullstackTemplate.AppHost`. Make sure that the feature span has the id tags, and that each SQL span has a `SQL:` name.
+5. Read the logs with `dotnet aspire otel logs --trace-id <id> --apphost FullstackTemplate.AppHost`. Make sure that each log has a `CallSite` and has no personal data.
 6. For a metric, open the Metrics page of the Aspire dashboard. The `dotnet aspire otel` CLI has no metrics command. For a histogram, make sure that the metric has exemplars, and that the exemplar of your request opens its trace. The dashboard shows no exemplars for a counter, so for a counter make sure instead that the span that explains the measurement is in the trace of your request.
 
 ## Pitfalls

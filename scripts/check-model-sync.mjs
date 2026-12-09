@@ -134,6 +134,7 @@ function readCoverage(model, problems) {
   // The members that the record names for each file, and the files that it names with no member.
   const members = new Map()
   const whole = new Set()
+  const listedFiles = []
   const typeMembers = []
   const addMember = (file, name) => members.set(file, (members.get(file) ?? new Set()).add(name))
   const actions = modelActions(model)
@@ -149,6 +150,7 @@ function readCoverage(model, problems) {
       for (const path of listed?.split(/\s+/) ?? []) {
         if (path.includes('<')) continue
         if (!existsSync(path)) problems.push(`${skill} lists \`${path}\` in its git log command, and that path does not exist. Update the coverage record and the model to the code as it is now.`)
+        else if (statSync(path).isFile()) listedFiles.push(path)
       }
       continue
     }
@@ -189,6 +191,11 @@ function readCoverage(model, problems) {
   for (const name of typeMembers) {
     const declares = String.raw`(^|[^[:alnum:]_])(class|record|struct|interface|enum)[[:space:]]+${name.split('.')[0]}([^[:alnum:]_]|$)`
     for (const file of gitLines('grep', '-l', '-E', declares, '--', ...paths)) addMember(file, name)
+  }
+  for (const file of listedFiles) {
+    if (members.has(file)) continue
+    paths.add(file)
+    whole.add(file)
   }
   for (const file of whole) members.delete(file)
   return { skill, syncCommit, paths: [...paths], members, folder: `.agents/skills/${model.name}` }
@@ -331,7 +338,7 @@ function checkSync(model, coverage, base, problems) {
   const { skill, syncCommit, folder } = coverage
   if (!gitOk('cat-file', '-e', `${syncCommit}^{commit}`)) {
     if (!rename) {
-      problems.push(`${skill}: the sync commit ${syncCommit} is not a commit of this repo. Name a commit of main as the sync commit.`)
+      problems.push(`${skill}: the sync commit ${syncCommit} is not a commit of this repo. Name a commit of main as the sync commit. In a repo made from the template, run scripts/init.cs first.`)
       return
     }
     console.log(

@@ -55,7 +55,7 @@ The coverage record. The sync commit is `50cf23ba` (#553): at that commit the mo
 
 | Model | Code |
 |---|---|
-| `StartAdd`, `Put`, `StopAdd` | `FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs`: `AddAsync` |
+| `StartAdd`, `Put`, `StopAdd` | `FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs`: `AddAsync`. `FullstackTemplate.Server/Resources/Storage/ObjectWriter.cs`: `PutAsync` |
 | `CleanupCheck`, `CleanupDelete` | No code now. `AttachmentStorage.DeleteObjectWithNoRowAsync` before `d4c3fef7` |
 | `TakeShared`, `CheckOwner`, `CommitRow` | The add handler of each attachment entity: `Handle` and its `saveRow`. `Databases/RootLock.cs`, the whole file: the SQL of each lock mode, the take, and the free |
 | `DeleteAttachment` | `AttachmentStorage.DeleteAsync`, and the delete handler of each attachment entity |

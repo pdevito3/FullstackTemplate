@@ -82,6 +82,14 @@ const fileType = `namespace FullstackTemplate.Server.Domain.Attachments;
 public enum FileType { Pdf }
 `
 
+const migrationHostedService = `namespace FullstackTemplate.Server.Databases;
+
+public sealed class MigrationHostedService
+{
+    public Task StartAsync() => Task.CompletedTask;
+}
+`
+
 const user = `namespace FullstackTemplate.Server.Domain.Users;
 
 public class User
@@ -147,7 +155,7 @@ The sync commit is \`${sync}\`.
 The handlers are in \`FullstackTemplate.Server/Domain/Attachments\`.
 
 \`\`\`sh
-git log --oneline ${sync}..HEAD -- FullstackTemplate.Server/Domain/Attachments FullstackTemplate.Server/Databases/AppDbContext.cs
+git log --oneline ${sync}..HEAD -- FullstackTemplate.Server/Domain/Attachments FullstackTemplate.Server/Databases/AppDbContext.cs FullstackTemplate.Server/Databases/MigrationHostedService.cs
 \`\`\`
 `,
   'membership-lifecycle': (sync) => `# Membership
@@ -211,6 +219,7 @@ function makeRepo() {
   write('Directory.Packages.props', packages)
   write('FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs', attachmentStorage)
   write('FullstackTemplate.Server/Domain/Attachments/FileType.cs', fileType)
+  write('FullstackTemplate.Server/Databases/MigrationHostedService.cs', migrationHostedService)
   write('FullstackTemplate.Server/Domain/Users/User.cs', user)
   const codeCommit = commit('feat: add the covered code')
   for (const [model, skill] of Object.entries(skills)) {
@@ -329,6 +338,7 @@ describe('check-model-sync', () => {
       'a change to a line that names a covered member': ['FullstackTemplate.Server/Domain/Users/User.cs', 'Role.Of(name)', 'Role.Of(name.Trim())'],
       'a change in a lambda that the record names': ['FullstackTemplate.Server/Domain/Users/User.cs', 'change.Apply();', 'change.Apply(true);'],
       'a change in a named method in a named folder': ['FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs', 'AddAsync() => Task.CompletedTask', 'AddAsync() => Task.Delay(1)'],
+      'a change to a file that the git log command lists and the table does not name': ['FullstackTemplate.Server/Databases/MigrationHostedService.cs', 'Task.CompletedTask', 'Task.Delay(1)'],
     }
     const counted = {
       'a new DbSet in AppDbContext.cs': [],
@@ -343,6 +353,7 @@ describe('check-model-sync', () => {
       'a change to a file that only a named folder holds': [],
       'a change in a method that the record does not name, in a named folder': [],
       'a change in a named method in a named folder': ['object-storage-lifecycle'],
+      'a change to a file that the git log command lists and the table does not name': ['object-storage-lifecycle'],
       'a new property in the initializer of a method that holds a named member': [],
       'a change in a method that calls a named member': [],
       'a change in a lambda that the record does not name': [],

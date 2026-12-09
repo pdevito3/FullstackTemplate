@@ -1,6 +1,7 @@
 namespace FullstackTemplate.Server.Databases;
 
 using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Domain;
 using Exceptions;
@@ -17,6 +18,10 @@ public sealed class DomainEventDispatcher(IServiceProvider serviceProvider)
 
     private static readonly ConcurrentDictionary<Type, RunHandlers> RunnersByEventType = new();
 
+    private static readonly ConcurrentDictionary<Type, Type> HandlerTypesByEventType = new();
+
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "Per-type cache. The runner of each event type is made one time, then comes from RunnersByEventType.")]
     public Task DispatchAsync(DomainEvent domainEvent, AppDbContext dbContext, CancellationToken cancellationToken)
     {
         var run = RunnersByEventType.GetOrAdd(domainEvent.GetType(),
@@ -26,7 +31,11 @@ public sealed class DomainEventDispatcher(IServiceProvider serviceProvider)
 
     /// <summary>True when a save of an event of this type runs a handler.</summary>
     public bool HasHandlers(Type eventType)
-        => serviceProvider.GetServices(typeof(IDomainEventHandler<>).MakeGenericType(eventType)).Any();
+        => serviceProvider.GetServices(HandlerTypesByEventType.GetOrAdd(eventType, HandlerTypeOf)).Any();
+
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "Per-type cache. HasHandlers closes the handler type of each event type one time.")]
+    private static Type HandlerTypeOf(Type eventType) => typeof(IDomainEventHandler<>).MakeGenericType(eventType);
 
     private static async Task RunHandlersAsync<TEvent>(
         IServiceProvider serviceProvider, DomainEvent domainEvent, AppDbContext dbContext, CancellationToken cancellationToken)

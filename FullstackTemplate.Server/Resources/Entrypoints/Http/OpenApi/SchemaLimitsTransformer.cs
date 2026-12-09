@@ -1,5 +1,6 @@
 namespace FullstackTemplate.Server.Resources.Entrypoints.Http.OpenApi;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Numerics;
 using System.Text.Json.Serialization.Metadata;
@@ -15,6 +16,8 @@ using Microsoft.OpenApi;
 /// </summary>
 public sealed class SchemaLimitsTransformer : IOpenApiSchemaTransformer
 {
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "OpenAPI transformer. It runs when the document is made, not for each API request.")]
     public Task TransformAsync(
         OpenApiSchema schema,
         OpenApiSchemaTransformerContext context,

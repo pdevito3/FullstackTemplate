@@ -2,6 +2,7 @@ namespace FullstackTemplate.Server.Databases;
 
 using System.Data.Common;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Auditing;
 using Domain;
@@ -85,6 +86,8 @@ public class AppDbContext(
     /// </summary>
     public void RefreshTenantScope() => _tenantScope = null;
 
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "Tenant isolation: the scope can narrow only to a tenant it sees, not access.")]
     internal async Task<T> InTenantScopeAsync<T>(string tenantId, Func<Task<T>> work)
     {
         var scope = CurrentTenantScope;

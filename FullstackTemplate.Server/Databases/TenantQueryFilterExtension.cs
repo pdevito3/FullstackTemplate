@@ -1,5 +1,6 @@
 namespace FullstackTemplate.Server.Databases;
 
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using Domain;
 using Domain.Tenants;
@@ -87,6 +88,8 @@ public static class TenantQueryFilterExtension
     private static LambdaExpression BuildFilter(LambdaExpression tenantIdPath, AppDbContext context)
         => Expression.Lambda(BuildFilterBody(tenantIdPath.Body, context), tenantIdPath.Parameters);
 
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "Tenant isolation: the query filter reads the scope, not access.")]
     private static BinaryExpression BuildFilterBody(Expression entityTenantId, AppDbContext context)
     {
         // context.CurrentTenantScope. EF Core reads the property for each query, once for each use below.

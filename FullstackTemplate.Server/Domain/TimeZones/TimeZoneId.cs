@@ -49,6 +49,8 @@ public sealed partial class TimeZoneId : ValueObject
 
     public override string ToString() => Value;
 
+    [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+        Justification = "The local time of the zone, not of the machine.")]
     public (DateOnly Date, TimeOnly Time) ToLocal(DateTimeOffset instant)
     {
         var local = TimeZoneInfo.ConvertTime(instant, Zone).DateTime;

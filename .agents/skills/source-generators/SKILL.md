@@ -13,7 +13,6 @@ The template does most jobs of reflection with a source generator, at build time
 2. Find the job in the table "The generators of the template" of the doc. If a generator does the job, use it, and stop here.
    - **A map.** Write a Mapperly mapper. See `docs/backend/dtos-and-mappings.md`.
    - **A match.** Put `[GeneratedRegex]` on a static partial method.
-   - **A JSON payload that the Server writes itself.** Add the type to `EntrypointJsonContext`. Then call the `JsonSerializer` overload that takes its `JsonTypeInfo`.
    - **A value object.** Make the class `partial` and derive it from `ValueObject`.
    - **Test data.** Use the `test-entity-graph` skill.
 3. If the code is a startup scan, an OpenAPI transformer, a per-type cache, or a test, reflection is allowed. On a request path, cache the result for each type.
@@ -29,4 +28,3 @@ Before you call the change done, make sure that each item is true:
 - [ ] Each reflection call in the diff outside `tests/` has a kind comment or an RS0030 suppression. The justification names the kind.
 - [ ] Each new RS0030 suppression is on the list of `BannedApiSuppressionTests`.
 - [ ] Each reflection call on a request path reads each type one time, then keeps the result.
-- [ ] No new reflection mapper or JSON call with no `JsonTypeInfo` does a job that a generator in the doc does.

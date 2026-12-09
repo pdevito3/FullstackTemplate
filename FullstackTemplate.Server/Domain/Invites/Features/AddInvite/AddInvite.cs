@@ -1,6 +1,7 @@
 namespace FullstackTemplate.Server.Domain.Invites.Features;
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Databases;
 using Dtos;
 using Exceptions;
@@ -65,6 +66,8 @@ public static class AddInvite
 
         // A user invites to their own tenant. A caller that sees all tenants has no tenant of its own,
         // so it must name the tenant.
+        [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+            Justification = "Tenant resolution, not access: a scope of all tenants has no tenant of its own, so the request must name one.")]
         private string ResolveTenantId(string? requestedTenantId)
         {
             var scope = dbContext.CurrentTenantScope;

@@ -1,6 +1,7 @@
 namespace FullstackTemplate.Server.Domain.Agents.Features;
 
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using Databases;
 using Domain.Tenants;
 using Dtos;
@@ -82,6 +83,8 @@ public static class AddAgent
             return added.ToAgentDto(caller);
         }
 
+        [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
+            Justification = "Tenant resolution, not access: a scope of all tenants has no tenant of its own, so the request must name one.")]
         private string ResolveTenantId(string? requestedTenantId)
         {
             var scope = dbContext.CurrentTenantScope;

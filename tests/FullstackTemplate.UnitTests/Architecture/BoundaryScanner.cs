@@ -110,6 +110,13 @@ public sealed partial class BoundaryScanner(
             .Order(StringComparer.Ordinal)
             .ToArray();
 
+    public string[] TypesThatUseAny(params string[] prefixes)
+        => TypesWithDependencyOnAny(
+            AllTypes().Where(type => Outermost(type).Namespace is var ns
+                && (ns == _rootNamespace || ns.StartsWith(_rootNamespace + ".", StringComparison.Ordinal))),
+            prefixes,
+            []);
+
     /// <summary>The top-level adapter types.</summary>
     public HashSet<string> AdapterNames()
         => AllTypes()

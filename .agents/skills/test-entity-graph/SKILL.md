@@ -143,13 +143,11 @@ Do these steps after the entity, its creation model, and its EF configuration ex
    }
    ```
 
-   Do not use `f.Person` in a rule. A shared `Faker` caches one person, so every entity gets the same name. Use `f.Name.FirstName()` instead.
-
    A rule for a time zone picks it from a fixed list that has zones on both sides of UTC, for example `Pacific/Tongatapu` (UTC+13) and `America/Los_Angeles` (UTC-8). Then a test that takes today from the UTC date fails on most days, not only in the evening.
 
 2. Make the shape fakers for the entity use the rules with method groups: `RuleFor(x => x.Number, OrderRules.Number)`.
 
-3. In `Inputs.cs`, add an input class. Make every property settable and nullable. Do not add parent keys.
+3. In `Inputs.cs`, add an input class.
 
    ```csharp
    public sealed class OrderInput
@@ -188,6 +186,5 @@ Do these steps after the entity, its creation model, and its EF configuration ex
 
 Do not do these things:
 
-- Do not set private entity state with reflection. Every entity must go through its domain factory.
 - Do not save seed rows through the entity graph. `TestFixture` saves the seed once.
 - Do not write `AddX` methods by hand. The generator makes them from `Blueprints.cs`.

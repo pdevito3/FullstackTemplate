@@ -193,7 +193,7 @@ public class EndpointAccessSweepTests : TestBase
                 if (!(await client.ListToolsAsync()).Any(listed => listed.Name == tool.ProtocolTool.Name))
                     gaps.Add($"{tool.ProtocolTool.Name}: a caller with only {accessName} does not see it in tools/list. {fix}");
                 // With unknown IDs, so that only the permission check of the handler can deny the call. A rule on
-                // the record, such as the organizer of a workshop, runs after the load, which gives not_found.
+                // the record, such as a check of who owns it, runs after the load, which gives not_found.
                 var outcome = await CallToolAsync(client, entrypoint, scenario.Unknown);
                 if (outcome.Code == McpCodes.Forbidden)
                     gaps.Add($"{tool.ProtocolTool.Name}: a caller with only {accessName} gets {outcome.Code} from the "

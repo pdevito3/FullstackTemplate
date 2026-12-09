@@ -256,8 +256,13 @@ jobs:
 
       - name: Find the models that this change touches
         id: touched
+        # A push reads each of its commits, from the head before the push. A push that makes the branch has no head
+        # before it, and workflow_dispatch has no push, so they read the last commit.
         env:
-          SINCE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
+          SINCE: >-
+            ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)
+            || github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before
+            || 'HEAD^1' }}
         # An assignment exits with the status of its command, so the step fails when the script fails. A $(...) in the
         # echo would hide that status.
         run: |

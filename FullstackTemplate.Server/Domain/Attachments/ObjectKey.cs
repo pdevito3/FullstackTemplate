@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 /// <summary>
 /// The key of one object in storage: <see cref="StoredFile.TenantPrefix"/> of its tenant, then segments of lower-case
-/// ASCII letters, digits, <c>_</c>, and <c>-</c>, as in <c>tenants/ten_1/workshops/wks_2/attachments/wat_3</c>. Entity
+/// ASCII letters, digits, <c>_</c>, and <c>-</c>, as in <c>tenants/ten_1/repairs/rep_2/photos/pho_3</c>. Entity
 /// IDs and fixed words fit, and an email, a file name, or a name that a user typed does not.
 /// </summary>
 [JsonConverter(typeof(ObjectKeyJsonConverter))]

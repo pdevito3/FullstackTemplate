@@ -209,7 +209,7 @@ public sealed partial class BoundaryScanner(
     /// <summary>
     /// Rule 8: the request handlers that read a <c>DbSet</c> of the context before their first permission check. A
     /// permission check is a <c>Require*</c> method of <c>Caller</c> or <c>IPermissionGuard</c>, or a method of the
-    /// assembly that calls one, such as <c>WorkshopAction.GuardCaller</c>. A handler with no check is not in the rule.
+    /// assembly that calls one, such as a guard method of an entity action. A handler with no check is not in the rule.
     /// The result names the top-level type of the handler.
     /// </summary>
     public string[] HandlersThatQueryBeforeTheCheck()

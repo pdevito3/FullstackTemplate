@@ -10,10 +10,10 @@ public class ObjectKeyTests
     public void a_key_of_the_tenant_ids_and_words_keeps_its_text_and_its_tenant()
     {
         // Act
-        var key = new ObjectKey("tenants/ten_1/workshops/wks_2/attachments/wat-3");
+        var key = new ObjectKey("tenants/ten_1/repairs/rep_2/photos/pho-3");
 
         // Assert
-        key.Value.ShouldBe("tenants/ten_1/workshops/wks_2/attachments/wat-3");
+        key.Value.ShouldBe("tenants/ten_1/repairs/rep_2/photos/pho-3");
         key.TenantId.ShouldBe("ten_1");
     }
 

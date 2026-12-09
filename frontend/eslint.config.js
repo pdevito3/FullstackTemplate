@@ -903,8 +903,6 @@ export default tseslint.config(
   // Kubb writes src/api/generated (and one sibling folder for each other API version). Run `pnpm generate:api` to change it.
   { ignores: ['dist', 'dist-functional', 'src/api/generated*', 'src/routeTree.gen.ts', 'tools/eslint/anti-slop/**'] },
   {
-    // docs/frontend/client-state.md, "Effects": correct the cause of an error. A comment cannot turn a rule off. ESLint
-    // warns on each one, and --max-warnings=0 fails the lint. A file that needs a rule off gets a block in this config.
     linterOptions: { noInlineConfig: true },
   },
   {

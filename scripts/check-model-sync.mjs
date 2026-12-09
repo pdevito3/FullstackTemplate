@@ -17,13 +17,14 @@
 // changes a member that the record names for that file. For example, "`AppDbContext.cs`: `PrepareWrite`" counts only a
 // change in PrepareWrite, so a new DbSet does not count. In a .cs file, a change counts when the changed line, the member
 // that holds it, or the header of a type that holds it contains the name. In another file, only the changed line counts.
-// A record that names `Type.Member` with no file names Member of the covered file that declares Type.
+// A record that names `Type.Member` with no file names Member of the covered file that declares Type. A folder that the
+// record names, in its git log command or in a sentence, must exist, and it covers nothing: only the files count.
 //
 // When scripts/init.cs renames the template, it writes the forms of the template name and of the app name to
 // scripts/init-rename.json. A changed file whose text and path at the end of a change are the rename of a file at the
 // start of the change is not a change. Thus the commit of init.cs is no change to covered code or to a model folder.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const root = git('rev-parse', '--show-toplevel').trim()
@@ -144,8 +145,7 @@ function readCoverage(model, problems) {
       const listed = line.match(/^git log .* -- (.*)$/)?.[1]
       for (const path of listed?.split(/\s+/) ?? []) {
         if (path.includes('<')) continue
-        if (existsSync(path)) paths.add(path)
-        else problems.push(`${skill} lists \`${path}\` in its git log command, and that path does not exist. Update the coverage record and the model to the code as it is now.`)
+        if (!existsSync(path)) problems.push(`${skill} lists \`${path}\` in its git log command, and that path does not exist. Update the coverage record and the model to the code as it is now.`)
       }
       continue
     }
@@ -160,9 +160,12 @@ function readCoverage(model, problems) {
           if (file && !fileHasMember) whole.add(file)
           fileHasMember = false
           file = resolvePath(token, model, lastFile)
-          lastFile = file ?? lastFile
-          if (file) paths.add(file)
-          else problems.push(`${skill} names \`${token}\`, and that path does not exist. Update the coverage record and the model to the code as it is now.`)
+          if (!file) problems.push(`${skill} names \`${token}\`, and that path does not exist. Update the coverage record and the model to the code as it is now.`)
+          else if (statSync(file).isDirectory()) file = undefined
+          else {
+            lastFile = file
+            paths.add(file)
+          }
           continue
         }
         if (!line.startsWith('|') && !line.startsWith('- ')) continue

@@ -67,6 +67,21 @@ public class SessionCleaner
 }
 `
 
+const attachmentStorage = `namespace FullstackTemplate.Server.Domain.Attachments;
+
+public class AttachmentStorage
+{
+    public Task AddAsync() => Task.CompletedTask;
+
+    public string PresignGet() => "get";
+}
+`
+
+const fileType = `namespace FullstackTemplate.Server.Domain.Attachments;
+
+public enum FileType { Pdf }
+`
+
 const packages = `<Project>
   <ItemGroup>
     <PackageVersion Include="BackWave" Version="1.9.0" />
@@ -87,6 +102,13 @@ The sync commit is \`${sync}\`.
 |---|---|
 | \`NewRequest\` | \`Databases/AppDbContext.cs\`: \`PrepareWrite\` |
 | \`Claim\` | \`Directory.Packages.props\`: \`BackWave\` |
+| \`StartAdd\` | \`Domain/Attachments/AttachmentStorage.cs\`: \`AddAsync\` |
+
+The handlers are in \`FullstackTemplate.Server/Domain/Attachments\`.
+
+\`\`\`sh
+git log --oneline ${sync}..HEAD -- FullstackTemplate.Server/Domain/Attachments FullstackTemplate.Server/Databases/AppDbContext.cs
+\`\`\`
 `,
   'membership-lifecycle': (sync) => `# Membership
 
@@ -146,6 +168,8 @@ function makeRepo() {
   write('FullstackTemplate.Server/Databases/AppDbContext.cs', appDbContext)
   write('FullstackTemplate.Bff/Sessions/Store.cs', store)
   write('Directory.Packages.props', packages)
+  write('FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs', attachmentStorage)
+  write('FullstackTemplate.Server/Domain/Attachments/FileType.cs', fileType)
   const codeCommit = commit('feat: add the covered code')
   for (const [model, skill] of Object.entries(skills)) {
     write(`.agents/skills/${model}/SKILL.md`, skill(codeCommit.slice(0, 8)))
@@ -255,6 +279,9 @@ describe('check-model-sync', () => {
       'a change in a method of a class that the record names': ['FullstackTemplate.Bff/Sessions/Store.cs', 'return Task.CompletedTask;', 'return Task.Delay(1);'],
       'a change in a named method': ['FullstackTemplate.Bff/Sessions/Store.cs', 'await Task.Yield();', 'await Task.Delay(1);'],
       'a change after a lambda in a named expression-bodied method': ['FullstackTemplate.Bff/Sessions/Store.cs', 'Task.FromResult(true)', 'Task.FromResult(false)'],
+      'a change to a file that only a named folder holds': ['FullstackTemplate.Server/Domain/Attachments/FileType.cs', '{ Pdf }', '{ Pdf, Png }'],
+      'a change in a method that the record does not name, in a named folder': ['FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs', '=> "get"', '=> "url"'],
+      'a change in a named method in a named folder': ['FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs', 'AddAsync() => Task.CompletedTask', 'AddAsync() => Task.Delay(1)'],
     }
     const counted = {
       'a new DbSet in AppDbContext.cs': [],
@@ -267,6 +294,9 @@ describe('check-model-sync', () => {
       'a change in a method of a class that the record names': ['bff-session-lifecycle'],
       'a change in a named method': ['bff-session-lifecycle'],
       'a change after a lambda in a named expression-bodied method': ['bff-session-lifecycle'],
+      'a change to a file that only a named folder holds': [],
+      'a change in a method that the record does not name, in a named folder': [],
+      'a change in a named method in a named folder': ['object-storage-lifecycle'],
     }
 
     for (const [name, [path, from, to]] of Object.entries(changes)) {

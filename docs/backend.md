@@ -300,7 +300,7 @@ The contract freeze makes tests fail on a change that breaks a released contract
 2. Run `dotnet run scripts/freeze-contracts.cs`. It runs the tests of the `ContractFreeze` category, and each test writes its baseline file from the code.
 3. Commit the baseline files with the property.
 
-When the freeze is off, the freeze tests skip and say how to turn it on. When it is on, a missing or empty baseline file fails, so a deleted file cannot turn the freeze off. A new job or a new tool makes its test write it into the baseline and fail, so CI fails until you commit the file with the change. The script needs Docker, because it runs the MCP test in the functional tests. It writes no baseline when the `CI` variable is set. To accept a breaking change, run the script again and commit the new baseline. To add a freeze test, put `[FrozenContract]` on it and read and write its baseline with `ContractFreeze` in `tests/FullstackTemplate.SharedTestHelpers`.
+When the freeze is off, the freeze tests skip and say how to turn it on. When it is on, a missing or empty baseline file fails, so a deleted file cannot turn the freeze off. A new job or a new tool makes its test write it into the baseline and fail, so CI fails until you commit the file with the change. The script needs Docker, because it runs the MCP test in the functional tests. A test run with the `CI` variable set writes no baseline. To accept a breaking change, run the script again and commit the new baseline. To add a freeze test, put `[FrozenContract]` on it and read and write its baseline with `ContractFreeze` in `tests/FullstackTemplate.SharedTestHelpers`.
 
 ### Race tests
 

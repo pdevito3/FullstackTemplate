@@ -115,10 +115,16 @@ public class OpenApiOperationContractTests
             .Select(o => $"{o.Name}: RaceRetryBehavior gives 409 when its command loses each race. Add "
                 + ".ProducesValidationProblem(StatusCodes.Status409Conflict) to the endpoint.")
             .ToList();
+        var unmatched = racedFeatures.Except(raced.Select(o => o.Operation["operationId"]!.GetValue<string>()))
+            .Order(StringComparer.Ordinal)
+            .Select(feature => $"{feature}: no operation has this name, so the test cannot read its 409. Pass the name of "
+                + "the feature to .WithName of the endpoint.")
+            .ToList();
 
         // Assert
         raced.ShouldNotBeEmpty();
         gaps.ShouldBeEmpty();
+        unmatched.ShouldBeEmpty();
     }
 
     [Test]

@@ -36,6 +36,9 @@ var startInfo = new ProcessStartInfo("dotnet",
     WorkingDirectory = root,
 };
 startInfo.Environment["FREEZE_CONTRACTS_WRITE"] = "1";
+// A freeze test writes no baseline when CI is set, so that a CI run cannot write the baseline from the code. A
+// developer shell can also set CI, so the script removes it.
+startInfo.Environment.Remove("CI");
 using var test = Process.Start(startInfo);
 if (test is null)
 {

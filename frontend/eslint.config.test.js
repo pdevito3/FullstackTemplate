@@ -609,6 +609,21 @@ describe('spa/contract-values', () => {
   })
 })
 
+describe('spa/permission-check', () => {
+  it('refuses a check for a named permission, and takes an edit of a list of permissions', () => {
+    const code = `export const views = (me: { permissions: string[] }, permissions: string[], removed: string) => [
+  me.permissions.includes('manage_users'),
+  permissions.some((p) => p === 'manage_users'),
+  me.permissions.find((p) => p.startsWith('manage')),
+  permissions.filter((p) => p !== removed),
+  permissions.find((p) => p === removed),
+]
+`
+
+    expect(syntaxReports('permission-check', permissionCheckRules, code)).toEqual([2, 3, 4])
+  })
+})
+
 describe('spa/kebab-case-file', () => {
   const misnamed = (filename) => new Linter({ configType: 'flat' })
     .verify('export const a = 1\n', [{ files: ['**/*.{ts,tsx}'], plugins: { spa: spaChecksPlugin }, rules: { 'spa/kebab-case-file': 'error' } }], filename)

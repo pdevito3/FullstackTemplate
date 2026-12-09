@@ -116,7 +116,9 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
   it.each([
     `cd ${worktree} && dotnet aspire start --apphost FullstackTemplate.AppHost`,
     'cd ../worktree && dotnet aspire start --apphost FullstackTemplate.AppHost',
-  ])('refuses %s from the main checkout, because the cd moves into a worktree', (command) => {
+    `cd "${worktree}" && dotnet aspire start --apphost FullstackTemplate.AppHost`,
+    `dotnet aspire start --non-interactive --apphost ${worktree}/FullstackTemplate.AppHost`,
+  ])('refuses %s from the main checkout, because the cd or the AppHost path is in a worktree', (command) => {
     const result = runHook(command, mainCheckout)
 
     expect(result.status).toBe(2)

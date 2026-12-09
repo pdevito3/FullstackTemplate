@@ -3,9 +3,9 @@
 // no --apphost, and a start or run in a git worktree with no --isolated. A guard against a habit, not a security boundary:
 // it reads each command of the line after its wrappers, but `sh -c '...'`, `eval`, and an alias go through.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 
 import { commandSegments } from './command-segments.mjs'
 
@@ -91,14 +91,28 @@ function isIsolated(args) {
   return value.toLowerCase() !== 'false'
 }
 
-// The directory that `cd <dir>` or `pushd <dir>` moves to. A quoted or unknown directory keeps the current one.
+// The directory that `cd <dir>` or `pushd <dir>` moves to. A directory with a variable keeps the current one.
 function changedDirectory(words, cwd) {
   if (words[0] !== 'cd' && words[0] !== 'pushd') return cwd
   const target = words.slice(1).find((word) => !word.startsWith('-'))
   if (target === undefined || target === '~') return homedir()
   if (target.startsWith('~/')) return resolve(homedir(), target.slice(2))
-  if (target.includes('"') || target.includes('$')) return cwd
+  if (target.includes('$')) return cwd
   return resolve(cwd, target)
+}
+
+// The folder of the --apphost path, or the nearest folder above it that exists, so that the worktree check reads the
+// checkout of the AppHost and not only the current directory.
+function appHostDirectory(args, cwd) {
+  const at = args.findIndex((arg) => arg === '--apphost' || arg.startsWith('--apphost='))
+  const value = args[at].includes('=') ? args[at].slice('--apphost='.length) : args[at + 1]
+  if (!value || value.includes('$')) return cwd
+  let directory = resolve(cwd, value)
+  while (!existsSync(directory) || !statSync(directory).isDirectory()) {
+    if (dirname(directory) === directory) return cwd
+    directory = dirname(directory)
+  }
+  return directory
 }
 
 function inWorktree(cwd) {
@@ -116,7 +130,7 @@ function inWorktree(cwd) {
 
 function refusal(command, startDirectory) {
   let cwd = startDirectory
-  for (const segment of commandSegments(command)) {
+  for (const segment of commandSegments(command, { keepQuotedText: true })) {
     const words = commandWords(segment)
     cwd = changedDirectory(words, cwd)
     const args = aspireArguments(words)
@@ -127,7 +141,7 @@ function refusal(command, startDirectory) {
     if (!hasFlag(args, '--apphost') && !hasFlag(args, '--dashboard-url'))
       return `Add --apphost FullstackTemplate.AppHost and run the command from the root of your checkout.
 Without it, the Aspire CLI picks an AppHost under the current directory, and the worktrees under .claude/worktrees/ hold more than one.`
-    if ((subcommand === 'start' || subcommand === 'run') && !isIsolated(args) && inWorktree(cwd))
+    if ((subcommand === 'start' || subcommand === 'run') && !isIsolated(args) && inWorktree(appHostDirectory(args, cwd)))
       return `This checkout is a git worktree. Add --isolated: dotnet aspire start --isolated --non-interactive --apphost FullstackTemplate.AppHost
 Without it, the stack takes the fixed ports of the port table, which the stack of another checkout can hold.`
   }

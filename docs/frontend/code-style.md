@@ -110,6 +110,7 @@ const startsAt = formatInstant(new Date(visit.startsAt), zone, { hour: 'numeric'
 ## Files and imports
 
 1. Name files in kebab case, for example `user-card.tsx`. Name components in PascalCase, and functions and variables in camelCase.
+   Write each file of `src/` in TypeScript, as a `.ts` or `.tsx` file. Vite bundles a `.js`, `.jsx`, `.mjs`, `.cjs`, `.mts`, or `.cts` file too, but the lint rules read only `.ts` and `.tsx`, so `spa/typescript-file` refuses the other types.
 2. Use named exports. A route file exports `Route`.
 3. Do not make barrel files. A barrel file is an `index.ts` that only exports from other files. Import from the file that has the code. `types/index.ts` is correct, because it holds the types.
 4. Use the `@/` alias for imports outside the current area. Use a relative import inside the area.
@@ -126,7 +127,7 @@ import { UserKeys } from './user.keys'
 
 ## Lint guards
 
-`pnpm lint` runs the rules of [anti-slop](https://github.com/dmmulroy/anti-slop) on each TypeScript file of `frontend/`, except two folders. The lint does not read the rules themselves in `tools/eslint/anti-slop/`, which keep the style of upstream. It also does not read the API folders that Kubb writes, `src/api/generated*/`. The repo owns a copy of the rules in `tools/eslint/anti-slop/`. Its `UPSTREAM.md` gives the upstream commit and each change from upstream. `antiSlopRules` in `eslint.config.js` lists the rules that are on. Each message of a rule names its fix. These rules ask for a form that the other sections do not give:
+`pnpm lint` runs the rules of [anti-slop](https://github.com/dmmulroy/anti-slop) on each TypeScript file of `frontend/`, except two folders. The lint does not read the rules themselves in `tools/eslint/anti-slop/`, which keep the style of upstream. It also does not read the API folders that Kubb writes, `src/api/generated/` and `src/api/generated-v{n}/`. The repo owns a copy of the rules in `tools/eslint/anti-slop/`. Its `UPSTREAM.md` gives the upstream commit and each change from upstream. `antiSlopRules` in `eslint.config.js` lists the rules that are on. Each message of a rule names its fix. These rules ask for a form that the other sections do not give:
 
 1. Parse data from outside at the boundary, with a zod schema or a type guard. A `typeof` check is correct only in a type guard, a function that returns `value is T`. Do not give the type `unknown` to a parameter, a return type, or a value of a `Record`. There are two exceptions. The value that a type guard checks can be `unknown`, as in `isUserDto` above. A caught error can be `unknown` when the name of the parameter is `cause`, as in `failureText(cause: unknown)`.
 2. Do not widen a value that has a known type. Write `satisfies Record<K, V>`, not `: Record<string, V>`, so that the type keeps the keys of the literal. Give a returned object a named interface, not an inline object type.

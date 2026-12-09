@@ -867,6 +867,17 @@ const toastImports = {
   ],
 }
 
+const typeScriptFileRule = {
+  meta: { type: 'problem', schema: [], messages: { extension: 'Write SPA code in a .ts or .tsx file. Vite bundles each script file, but the lint rules read only .ts and .tsx.' } },
+  create(context) {
+    return {
+      Program(node) {
+        context.report({ node, loc: { line: 1, column: 0 }, messageId: 'extension' })
+      },
+    }
+  },
+}
+
 export const spaChecksPlugin = {
   rules: {
     'generated-clients': restrictedImports,
@@ -879,6 +890,7 @@ export const spaChecksPlugin = {
     'code-style': restrictedSyntax,
     'no-barrel': restrictedSyntax,
     'kebab-case-file': kebabCaseFileRule,
+    'typescript-file': typeScriptFileRule,
     'permission-check': restrictedSyntax,
     'query-rules': restrictedSyntax,
     'remove-queries': restrictedSyntax,
@@ -900,10 +912,15 @@ export const spaChecksPlugin = {
 }
 
 export default tseslint.config(
-  // Kubb writes src/api/generated (and one sibling folder for each other API version). Run `pnpm generate:api` to change it.
-  { ignores: ['dist', 'dist-functional', 'src/api/generated*', 'src/routeTree.gen.ts', 'tools/eslint/anti-slop/**'] },
+  { ignores: ['dist', 'dist-functional', 'src/api/generated', 'src/api/generated-v+([0-9])', 'src/routeTree.gen.ts', 'tools/eslint/anti-slop/**'] },
   {
     linterOptions: { noInlineConfig: true },
+  },
+  {
+    files: ['src/**/*.{js,jsx,mjs,cjs,mts,cts}'],
+    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { spa: spaChecksPlugin },
+    rules: { 'spa/typescript-file': 'error' },
   },
   {
     files: ['src/**/*.{ts,tsx}'],

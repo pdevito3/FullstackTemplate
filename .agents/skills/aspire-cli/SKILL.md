@@ -78,7 +78,7 @@ The resource names are the names in `FullstackTemplate.AppHost/AppHost.cs`: `ser
 | You changed | Do |
 |---|---|
 | Frontend code | Nothing. Vite reloads the page. |
-| Server or BFF code | `dotnet aspire resource server rebuild` (or `bff`) |
+| Server or BFF code | `dotnet aspire resource server rebuild --apphost FullstackTemplate.AppHost` (or `bff`) |
 | `AppHost.cs` or another AppHost file | Stop the stack, then start it again |
 
 ## Stop

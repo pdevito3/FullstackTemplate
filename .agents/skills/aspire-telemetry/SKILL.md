@@ -11,7 +11,7 @@ The design is in `docs/telemetry.md`. Read it before you change a helper or the 
 
 ## Read telemetry
 
-The stack must be running. The `aspire-cli` skill tells how to start it. Run each command from the root of your checkout with `--apphost FullstackTemplate.AppHost`, so that it reads your stack and not the stack of another worktree.
+The stack must be running. The `aspire-cli` skill tells how to start it. Run each command from the root of your checkout. All rows need `--apphost FullstackTemplate.AppHost`, so that each command reads your stack and not the stack of another worktree.
 
 | You need | Command |
 |---|---|
@@ -85,6 +85,6 @@ Obey these rules:
 ## Make sure that it works
 
 1. Run the request or the startup work.
-2. Find the new span, event, or log with `dotnet aspire otel spans --search "<name>"` or `dotnet aspire otel logs --search "<text>"`.
+2. Find the new span, event, or log with `dotnet aspire otel spans --search "<name>" --apphost FullstackTemplate.AppHost` or `dotnet aspire otel logs --search "<text>" --apphost FullstackTemplate.AppHost`.
 3. Make sure that it has the `code.*` attributes and that it is in the correct trace.
 4. For a test, read `docs/telemetry.md` (section "Tests") for the listener and exporter fixtures.

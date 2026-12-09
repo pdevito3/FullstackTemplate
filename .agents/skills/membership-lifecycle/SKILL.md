@@ -76,25 +76,25 @@ Compare the covered files below with the sync commit: `git diff <sync commit> --
 
 ## Coverage record
 
-Sync commit: `adeb4db0` (#528, the UM-4 change). The model describes these files at this commit.
+Sync commit: `50cf23ba` (#553). The model describes these files at this commit.
 
-- `FullstackTemplate.Server/Domain/Invites/Features/ClaimInvite/ClaimInvite.cs` - `Handler.Handle`
-- `FullstackTemplate.Server/Domain/Invites/Features/RevokeInvite/RevokeInvite.cs` - `Handler.Handle`
+- `FullstackTemplate.Server/Domain/Invites/Features/ClaimInvite/ClaimInvite.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
+- `FullstackTemplate.Server/Domain/Invites/Features/RevokeInvite/RevokeInvite.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
 - `FullstackTemplate.Server/Domain/Invites/Invite.cs` - `IsExpiredAt`, `GuardClaimable`, `Claim`, `Revoke`, `MoveTo`
 - `FullstackTemplate.Server/Domain/Invites/InviteStatus.cs` - the `Next` of each status
 - `FullstackTemplate.Server/Domain/Users/Features/InitiateUserAndTenant/InitiateUserAndTenant.cs` - `Handler.Handle`
-- `FullstackTemplate.Server/Domain/Users/Features/UpdateUserRoles/UpdateUserRoles.cs` - `Handler.Handle`
-- `FullstackTemplate.Server/Domain/Users/Features/RemoveUserPermission/RemoveUserPermission.cs` - `Handler.Handle`
-- `FullstackTemplate.Server/Domain/Users/Features/DeleteUser/DeleteUser.cs` - `Handler.Handle`
-- `FullstackTemplate.Server/Domain/Users/TenantManagers.cs` - `CanManage`, `Decide`, `KeepsAManager`, `ManagerChange.PermissionsAfter`
-- `FullstackTemplate.Server/Domain/Users/ManagerCaseLoader.cs` - `KeepManagerAsync`, `LoadManagerCaseAsync`
-- `FullstackTemplate.Server/Domain/Users/User.cs` - `CreateFirstOfTenant`, `UpdateRoles`, `RemovePermission`, `Delete`
-- `FullstackTemplate.Server/Domain/Tenants/Features/DeleteTenant/DeleteTenant.cs` - `Handler.Handle`
-- `FullstackTemplate.Server/Databases/TenantOwnedRows.cs` - `LoadAsync`
-- `FullstackTemplate.Server/Databases/RootLock.cs` - `RunSharedAsync`, `RunExclusiveAsync`, `FreeAsync`
-- `FullstackTemplate.Server/Resources/RaceRetryBehavior.cs` - `Handle`, `MaxRuns`
-- `FullstackTemplate.Server/Databases/BaseEntityConventions.cs` - `VersionToXminConvention`
-- `FullstackTemplate.Server/Databases/AppDbContext.cs` - the soft delete of an `EntityState.Deleted` entry
+- `FullstackTemplate.Server/Domain/Users/Features/UpdateUserRoles/UpdateUserRoles.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
+- `FullstackTemplate.Server/Domain/Users/Features/RemoveUserPermission/RemoveUserPermission.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
+- `FullstackTemplate.Server/Domain/Users/Features/DeleteUser/DeleteUser.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
+- `FullstackTemplate.Server/Domain/Users/TenantManagers.cs` - `CanManage` and its `Needs`, `Decide`, `KeepsAManager`, `ManagerChange.PermissionsAfter`
+- `FullstackTemplate.Server/Domain/Users/ManagerCaseLoader.cs` - `KeepManagerAsync` and its `Refuse`, `LoadManagerCaseAsync`
+- `FullstackTemplate.Server/Domain/Users/User.cs` - `CreateFirstOfTenant`, the role of a new user and its assignment (`UserRole`, `UserRoleAssignment`), `UpdateRoles`, `RemovePermission`, `Delete` and its `QueueDelete`, and the permissions of the roles: `ComputePermissions`, `PermissionsWithRoles`, `Override`
+- `FullstackTemplate.Server/Domain/Tenants/Features/DeleteTenant/DeleteTenant.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
+- `FullstackTemplate.Server/Databases/TenantOwnedRows.cs` - the whole file: the tenant-owned types and the load of their rows
+- `FullstackTemplate.Server/Databases/RootLock.cs` - the whole file: the SQL of each lock mode, the take, and the free
+- `FullstackTemplate.Server/Resources/RaceRetryBehavior.cs` - `Handle` (a request that is not `IRunsAgainWhenRaced` runs one time), `MaxRuns`
+- `FullstackTemplate.Server/Databases/BaseEntityConventions.cs` - `VersionToXminConvention`, `FilterSoftDeletedRecords`
+- `FullstackTemplate.Server/Databases/AppDbContext.cs` - the soft delete of an `EntityState.Deleted` entry in `StampEntities`, `TouchOwnersOfChangedChildren`, which updates the owner row of a changed child with the xmin check, `ConfigureConventions`, which adds the soft delete filter and the xmin version, and `SaveInStages`, which throws the `DatabaseConflict` of a stale version or of the index
 - `FullstackTemplate.Server/Databases/EntityConfigurations/UserConfiguration.cs` - the unique filtered index on `Identifier`
 
 ## Findings (at the sync commit)

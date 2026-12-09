@@ -100,6 +100,9 @@ jobs:
       - name: Test the layout checks of the verify sweep
         run: node --test .agents/skills/verify-fullstack-template/scripts/sweep.test.mjs
 
+      - name: Test the shape and index of the verify feature map
+        run: node --test .agents/skills/verify-fullstack-template/scripts/features.test.mjs
+
       # .vitest/attachments/ has the failure screenshot and the Playwright trace of each failed component test
       - name: Upload the test reports
         if: failure()
@@ -227,6 +230,66 @@ jobs:
             exit 2
           fi
 
+  # A change to the code that a formal model covers must change the model folder too. The script reads the coverage
+  # record of each model skill. Then the job runs the TLC check of each model whose code or folder the change touches.
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          # The script reads the commits since the sync commit of each model
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Test the model sync script
+        run: node --test scripts/check-model-sync.test.mjs
+
+      - name: Fail when a formal model is out of sync with its code
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD' }}
+        run: node scripts/check-model-sync.mjs --base "$BASE"
+
+      - name: Find the models that this change touches
+        id: touched
+        # A push that makes the branch has no head before it, and workflow_dispatch has no push, so they read the last
+        # commit.
+        env:
+          SINCE: >-
+            ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref)
+            || github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before
+            || 'HEAD^1' }}
+        # An assignment exits with the status of its command, so the step fails when the script fails. A $(...) in the
+        # echo would hide that status.
+        run: |
+          checks=$(node scripts/check-model-sync.mjs --changed "$SINCE")
+          echo "checks=${checks//$'\n'/ }" >> "$GITHUB_OUTPUT"
+
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        if: steps.touched.outputs.checks != ''
+        with:
+          version: 2026.11.8
+          install: false
+
+      # Each check.sh installs the pinned TLC and Java from the mise.toml of its model
+      - name: Run the TLC check of each touched model
+        if: steps.touched.outputs.checks != ''
+        env:
+          CHECKS: ${{ steps.touched.outputs.checks }}
+          MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}/.agents/skills
+        run: |
+          status=0
+          for check in $CHECKS; do
+            echo "::group::$check"
+            sh "$check" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
   verify-cleanup-helper:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -281,6 +344,35 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
+
+      # The repo rules that a search of the tracked files holds. AppHostPinTests holds the Aspire and container pins.
+      - name: Fail on a broken repo rule
+        run: |
+          status=0
+          refuse() { # refuse MESSAGE GIT-GREP-ARGUMENTS...
+            message=$1
+            shift
+            if git grep -nE "$@"; then
+              echo "::error::$message"
+              status=1
+            elif [ $? -ne 1 ]; then
+              echo "::error::git grep failed."
+              exit 2
+            fi
+          }
+          refuse 'The lines above run docker-compose. Use docker compose, with a space.' \
+            -e '(^|[^[:alnum:]_./-])docker-compose[[:space:]]+[[:alnum:]-]'
+          refuse 'The lines above stop pnpm from switching to the version of packageManager in frontend/package.json. Remove the setting.' \
+            -i -e "pmOnFail[\"']?[[:space:]]*[:=][[:space:]]*[\"']?(ignore|warn)|manage-?package-?manager-?versions[\"']?[[:space:]]*[:=][[:space:]]*[\"']?false"
+          if git ls-files | grep -E '(^|/)(package-lock\.json|yarn\.lock|npm-shrinkwrap\.json)$'; then
+            echo "::error::The files above are lock files of npm or yarn. The frontend uses pnpm: delete them, and run pnpm install in frontend/."
+            status=1
+          fi
+          if ! grep -q '"preinstall": "node -e .*startsWith(.pnpm/.)' frontend/package.json; then
+            echo "::error::frontend/package.json has no preinstall script that refuses npm and yarn. Restore it."
+            status=1
+          fi
+          exit $status
 
       # The integration and functional tests start Postgres with Testcontainers on the runner's Docker.
       # The api-contract job checks the OpenAPI document, so this build does not write it again.

@@ -22,7 +22,7 @@ public sealed class BffSessionCleanupTelemetryTests
     // Each session and logout token ends after this time, so a cleanup at this time finds no row
     private static readonly DateTimeOffset BeforeAnyRow = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private readonly List<Activity> _exported = [];
+    private readonly ExportedSpans _exported = new();
 
     [Test]
     public async Task a_run_with_no_row_to_delete_exports_no_span()
@@ -52,14 +52,14 @@ public sealed class BffSessionCleanupTelemetryTests
         var past = new TestClock(DateTimeOffset.UtcNow.AddDays(-2));
         var ended = BffSessionStoreContractTests.NewSession(past, TimeSpan.FromHours(1), TimeSpan.FromDays(30));
         await app.WithStoreAsync(store => store.CreateAsync(ended, BffSessionStoreContractTests.NewLogin(TimeProvider.System), CancellationToken.None));
-        var before = Exported().Count;
+        var before = _exported.Snapshot().Count;
 
         // Act
         var deleted = await app.Services.GetRequiredService<BffSessionCleanupService>().CleanupAsync(CancellationToken.None);
 
         // Assert
         deleted.ShouldBeGreaterThanOrEqualTo(1);
-        var spans = Exported().Skip(before).ToList();
+        var spans = _exported.Snapshot().Skip(before).ToList();
         var root = spans.Where(span => span.DisplayName == CleanupSpan).ShouldHaveSingleItem();
         root.ParentSpanId.ShouldBe(default);
         root.GetTagItem("app.deleted_count").ShouldBe(deleted);
@@ -72,21 +72,21 @@ public sealed class BffSessionCleanupTelemetryTests
         // Arrange
         await using var app = Start(services => services.ConfigureDbContext<BffDbContext>(
             options => options.AddInterceptors(new FailingCommandInterceptor("bff_sessions.has_ended"))));
-        var before = Exported().Count;
+        var before = _exported.Snapshot().Count;
 
         // Act
         await Should.ThrowAsync<NpgsqlException>(() =>
             app.Services.GetRequiredService<BffSessionCleanupService>().CleanupAsync(CancellationToken.None));
 
         // Assert
-        var root = Exported().Skip(before).Where(span => span.DisplayName == CleanupSpan).ShouldHaveSingleItem();
+        var root = _exported.Snapshot().Skip(before).Where(span => span.DisplayName == CleanupSpan).ShouldHaveSingleItem();
         root.Status.ShouldBe(ActivityStatusCode.Error);
     }
 
     private BffApp Start(Action<IServiceCollection>? services = null, IReadOnlyDictionary<string, string?>? settings = null) =>
         BffApp.StartAnotherInstance(settings, collection =>
         {
-            collection.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(_exported));
+            collection.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(_exported.ExporterTarget));
             services?.Invoke(collection);
         });
 
@@ -94,12 +94,6 @@ public sealed class BffSessionCleanupTelemetryTests
         new(app.Services.GetRequiredService<IServiceScopeFactory>(),
             app.Services.GetRequiredService<IOptionsMonitor<BffSessionOptions>>(),
             clock);
-
-    private List<Activity> Exported()
-    {
-        lock (_exported)
-            return [.. _exported];
-    }
 
     /// <summary>
     /// The recorded spans that start in the async flow of <see cref="RunAsync"/>. The tracer listens to the whole

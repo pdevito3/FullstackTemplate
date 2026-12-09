@@ -42,9 +42,10 @@ const wrappers = new Map([
 
 const programName = (word) => word?.split('/').at(-1)
 
-// The words of a segment from its command on, after the variable assignments and the wrappers.
+// The words of a segment from its command on, after the variable assignments and the wrappers. A quoted word keeps its
+// spaces and loses its quotes.
 function commandWords(segment) {
-  const words = segment.trim().split(/\s+/)
+  const words = [...segment.matchAll(/(?:"[^"]*"|\S)+/g)].map(([word]) => word.replaceAll('"', ''))
   let i = 0
   while (i < words.length) {
     if (/^\w+=/.test(words[i])) {
@@ -91,10 +92,11 @@ function isIsolated(args) {
   return value.toLowerCase() !== 'false'
 }
 
-// The directory that `cd <dir>` or `pushd <dir>` moves to. A directory with a variable keeps the current one.
+// The directory that `cd <dir>` or `pushd <dir>` moves to. `cd -` and a directory with a variable keep the current one.
 function changedDirectory(words, cwd) {
   if (words[0] !== 'cd' && words[0] !== 'pushd') return cwd
-  const target = words.slice(1).find((word) => !word.startsWith('-'))
+  const target = words.slice(1).find((word) => word === '-' || !word.startsWith('-'))
+  if (target === '-') return cwd
   if (target === undefined || target === '~') return homedir()
   if (target.startsWith('~/')) return resolve(homedir(), target.slice(2))
   if (target.includes('$')) return cwd

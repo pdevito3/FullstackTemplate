@@ -16,6 +16,7 @@ const settingsSchema = z.object({
 const scratch = mkdtempSync(join(tmpdir(), 'aspire-stack-flags-'))
 const mainCheckout = join(scratch, 'main')
 const worktree = join(scratch, 'worktree')
+const spacedWorktree = join(scratch, 'work tree')
 const git = (...args: string[]) => execFileSync('git', args, { cwd: scratch, stdio: 'ignore' })
 
 git('init', '--quiet', mainCheckout)
@@ -23,6 +24,8 @@ git('init', '--quiet', mainCheckout)
 git('-C', mainCheckout, '-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '--allow-empty', '-m', 'start')
 
 git('-C', mainCheckout, 'worktree', 'add', '--quiet', worktree)
+
+git('-C', mainCheckout, 'worktree', 'add', '--quiet', '-b', 'spaced', spacedWorktree)
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 
@@ -119,6 +122,9 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'cd ../worktree && dotnet aspire start --apphost FullstackTemplate.AppHost',
     `cd "${worktree}" && dotnet aspire start --apphost FullstackTemplate.AppHost`,
     `dotnet aspire start --non-interactive --apphost ${worktree}/FullstackTemplate.AppHost`,
+    `cd "${spacedWorktree}" && dotnet aspire start --apphost FullstackTemplate.AppHost`,
+    `cd '${spacedWorktree}' && dotnet aspire start --apphost FullstackTemplate.AppHost`,
+    `dotnet aspire start --apphost "${spacedWorktree}/FullstackTemplate.AppHost"`,
   ])('refuses %s from the main checkout, because the cd or the AppHost path is in a worktree', (command) => {
     const result = runHook(command, mainCheckout)
 
@@ -131,6 +137,13 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
 
     expect(result.status).toBe(0)
     expect(result.stderr).toBe('')
+  })
+
+  it('refuses a start with no --isolated after a cd - in a worktree, which stays in the worktree for the hook', () => {
+    const result = runHook('cd - && dotnet aspire start --non-interactive --apphost FullstackTemplate.AppHost', worktree)
+
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('Add --isolated')
   })
 
   it('allows a start with no --isolated in the main checkout', () => {

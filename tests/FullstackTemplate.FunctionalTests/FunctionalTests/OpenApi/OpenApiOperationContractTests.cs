@@ -200,7 +200,8 @@ public class OpenApiOperationContractTests
             .SelectMany(d => RequiredDetailProperties(d.Dto!)
                 .Where(property => schemas[d.Dto!]?["properties"]?[property] is null)
                 .Select(property => $"{d.Name}: {d.Dto} has no {property}. Add {property} to the DTO, so that the SPA "
-                    + "shows only the actions that the caller can do and sends the version with a change."))
+                    + "shows only the actions that the caller can do and sends the version with a change. A record with "
+                    + $"no action to allow adds its DTO to {nameof(DetailsWithNoActions)} with the reason."))
             .ToList();
 
         // Assert

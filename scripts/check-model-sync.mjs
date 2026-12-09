@@ -11,6 +11,12 @@
 //   When the repo has no sync commit, as in an app that scripts/init.cs made, the script warns and skips the model.
 // node scripts/check-model-sync.mjs --changed <ref>
 //   Prints the check.sh of each model whose covered code or skill folder changed between <ref> and HEAD.
+//
+// A change touches covered code when it changes a covered file that the coverage record names with no member, or when it
+// changes a member that the record names for that file. For example, "`AppDbContext.cs`: `PrepareWrite`" counts only a
+// change in PrepareWrite, so a new DbSet does not count. In a .cs file, a change counts when the changed line, the member
+// that holds it, or the header of a type that holds it contains the name. In another file, only the changed line counts.
+// A record that names `Type.Member` with no file names Member of the covered file that declares Type.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -116,6 +122,11 @@ function readCoverage(model, problems) {
   if (!syncCommit) throw new Error(`${skill} names no sync commit. Write "Sync commit: \`<sha>\`" in its coverage record.`)
 
   const paths = new Set()
+  // The members that the record names for each file, and the files that it names with no member.
+  const members = new Map()
+  const whole = new Set()
+  const typeMembers = []
+  const addMember = (file, name) => members.set(file, (members.get(file) ?? new Set()).add(name))
   const actions = modelActions(model)
   let inCode = false
   for (const line of lines) {
@@ -137,9 +148,12 @@ function readCoverage(model, problems) {
     let lastFile
     for (const sentence of sentences(codeText(line))) {
       let file
+      let fileHasMember = false
       for (const token of sentence) {
         if (token.startsWith('model/') || sha.test(token) || actions.has(token)) continue
         if (pathToken.test(token) && (token.includes('/') || fileName.test(token))) {
+          if (file && !fileHasMember) whole.add(file)
+          fileHasMember = false
           file = resolvePath(token, model, lastFile)
           lastFile = file ?? lastFile
           if (file) paths.add(file)
@@ -152,15 +166,113 @@ function readCoverage(model, problems) {
           const where = file ? `\`${file}\`` : codeRoots.join(' or ')
           problems.push(`${skill} names \`${token}\`, and ${where} has no such member. Update the coverage record and the model to the code as it is now.`)
         }
+        if (file) {
+          addMember(file, token)
+          fileHasMember = true
+        } else if (token.includes('.')) typeMembers.push(token)
       }
+      if (file && !fileHasMember) whole.add(file)
     }
   }
   if (paths.size === 0) throw new Error(`${skill} names no covered path. Restore the coverage record of the model.`)
-  return { skill, syncCommit, paths: [...paths], folder: `.agents/skills/${model.name}` }
+  for (const name of typeMembers) {
+    const declares = String.raw`(^|[^[:alnum:]_])(class|record|struct|interface|enum)[[:space:]]+${name.split('.')[0]}([^[:alnum:]_]|$)`
+    for (const file of gitLines('grep', '-l', '-E', declares, '--', ...paths)) addMember(file, name)
+  }
+  for (const file of whole) members.delete(file)
+  return { skill, syncCommit, paths: [...paths], members, folder: `.agents/skills/${model.name}` }
+}
+
+function gitLines(...args) {
+  try {
+    return git(...args).split('\n').filter(Boolean)
+  } catch (error) {
+    // git grep exits 1 when it finds nothing.
+    if (args[0] === 'grep' && error.status === 1) return []
+    throw error
+  }
 }
 
 function touches(from, to, paths) {
   return git('diff', '--name-only', from, to, '--', ...paths).trim() !== ''
+}
+
+// The name that a change must contain: the last word of a C# member chain, or the whole name of a query or an index.
+function nameInCode(name) {
+  return /^[a-z_.]+$/.test(name) ? name : name.split('.').at(-1)
+}
+
+// The covered files that a change touches. The header comment tells when a change touches a file.
+function touchedFiles(from, to, coverage) {
+  return gitLines('diff', '--no-renames', '--name-only', from, to, '--', ...coverage.paths).filter((file) => {
+    const names = coverage.members.get(file)
+    if (!names) return true
+    const pattern = new RegExp(String.raw`\b(${[...names].map((name) => nameInCode(name).replaceAll('.', '\\.')).join('|')})\b`)
+    return changedCode(from, to, file).some((text) => pattern.test(text))
+  })
+}
+
+// For each removed and each added line of a file, the line, and in a .cs file also the code that holds it.
+function changedCode(from, to, file) {
+  const removed = []
+  const added = []
+  let oldLine = 0
+  let newLine = 0
+  for (const line of gitLines('diff', '--no-renames', '--no-color', '-U0', from, to, '--', file)) {
+    const hunk = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/)
+    if (hunk) [oldLine, newLine] = [Number(hunk[1]), Number(hunk[2])]
+    else if (line.startsWith('-') && !line.startsWith('--- ')) removed.push(oldLine++)
+    else if (line.startsWith('+') && !line.startsWith('+++ ')) added.push(newLine++)
+  }
+  const sides = [
+    [from, removed],
+    [to, added],
+  ]
+  return sides.flatMap(([ref, numbers]) => {
+    if (numbers.length === 0 || !gitOk('cat-file', '-e', `${ref}:${file}`)) return []
+    const text = git('show', `${ref}:${file}`)
+    const lines = text.split('\n')
+    if (!file.endsWith('.cs')) return numbers.map((number) => lines[number - 1])
+    const holder = enclosingCode(text)
+    return numbers.map((number) => `${lines[number - 1]}\n${holder(number)}`)
+  })
+}
+
+const typeKeyword = /\b(class|record|struct|interface|enum|namespace)\b/
+
+// Returns a function that gives, for a line of C#, the header of each type that holds it, the whole member that holds
+// it, and the start of its statement. git diff --function-context gives neither the type around a method nor the end
+// of an expression-bodied member, so the script finds the braces itself.
+function enclosingCode(text) {
+  // Blank out comments, strings, and chars, so that their braces do not count. Each offset stays the same.
+  const code = text.replace(
+    /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"""[\s\S]*?"""|@"(?:""|[^"])*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'/g,
+    (match) => match.replace(/[^\n]/g, ' '),
+  )
+  const blocks = []
+  const open = []
+  let statementStart = 0
+  for (let i = 0; i < code.length; i++) {
+    if (code[i] === '{') {
+      open.push({ start: statementStart, open: i, isType: typeKeyword.test(code.slice(statementStart, i)) })
+      statementStart = i + 1
+    } else if (code[i] === '}' || code[i] === ';') {
+      if (code[i] === '}' && open.length > 0) blocks.push({ ...open.pop(), close: i })
+      statementStart = i + 1
+    }
+  }
+  const lineStarts = [0, ...[...code.matchAll(/\n/g)].map((match) => match.index + 1)]
+  return (number) => {
+    const offset = lineStarts[number - 1]
+    const holders = blocks.filter((block) => block.open < offset && offset <= block.close).sort((a, b) => a.open - b.open)
+    const member = holders.find((block) => !block.isType)
+    const statement = code.slice(0, offset).search(/[^;{}]*$/)
+    return [
+      ...holders.filter((block) => block.isType).map((block) => text.slice(block.start, block.open)),
+      member ? text.slice(member.start, member.close + 1) : '',
+      text.slice(statement, offset),
+    ].join('\n')
+  }
 }
 
 const syncPattern = /[Ss]ync commit(?: is|:) `([0-9a-f]{7,40})`/
@@ -176,7 +288,7 @@ function syncs(from, to, folder, skill) {
 }
 
 function checkSync(model, coverage, base, problems) {
-  const { skill, syncCommit, paths, folder } = coverage
+  const { skill, syncCommit, folder } = coverage
   if (!gitOk('cat-file', '-e', `${syncCommit}^{commit}`)) {
     console.log(
       `::warning::The ${model.name} model is not checked: its sync commit ${syncCommit} is not in this repo. ` +
@@ -202,15 +314,15 @@ function checkSync(model, coverage, base, problems) {
 
   const allowed = Object.entries(notYetChecked[model.name] ?? {})
   for (const [from, to] of changes) {
-    if (!touches(from, to, paths) || syncs(from, to, folder, skill)) continue
+    const touched = touchedFiles(from, to, coverage)
+    if (touched.length === 0 || syncs(from, to, folder, skill)) continue
     const commit = git('rev-parse', to).trim()
     if (allowed.some(([prefix]) => commit.startsWith(prefix))) continue
     const what = to === 'HEAD' ? `This branch (${from.slice(0, 8)}..HEAD)` : `${git('log', '-1', '--format=%h %s', to).trim()}`
     problems.push(
       `${what} changes code that the ${model.name} model covers, and does not change ${folder}/model or move its sync commit. ` +
         `Check the model against the new code: update the action and the coverage record that name the changed code, ` +
-        `run its check.sh, and move the sync commit in ${skill}. Changed covered files: ` +
-        git('diff', '--name-only', from, to, '--', ...paths).trim().split('\n').join(', '),
+        `run its check.sh, and move the sync commit in ${skill}. Changed covered files: ${touched.join(', ')}`,
     )
   }
   return true
@@ -224,7 +336,7 @@ const coverages = models.map((model) => readCoverage(model, problems))
 if (option('--changed')) {
   const from = git('merge-base', option('--changed'), 'HEAD').trim()
   for (const coverage of coverages) {
-    if (!touches(from, 'HEAD', [...coverage.paths, coverage.folder])) continue
+    if (!touches(from, 'HEAD', [coverage.folder]) && touchedFiles(from, 'HEAD', coverage).length === 0) continue
     console.log([`${coverage.folder}/check.sh`, `${coverage.folder}/model/check.sh`].find((path) => existsSync(path)))
   }
 } else {

@@ -205,6 +205,61 @@ describe('check-model-sync', () => {
     assert.match(result.stderr, /changes code that the object-storage-lifecycle model covers/)
   })
 
+  describe('counts a change to a covered file only when it touches a member that the coverage record names', () => {
+    const changes = {
+      'a new DbSet in AppDbContext.cs': [appDbContextPath, 'Users => Set<User>();', 'Users => Set<User>();\n    public DbSet<Gizmo> Gizmos => Set<Gizmo>();'],
+      'a change in another method of AppDbContext.cs': [appDbContextPath, 'entry.Entity.Stamp();', 'entry.Entity.Stamp(now);'],
+      'a Shouldly bump': ['Directory.Packages.props', '"Shouldly" Version="4.3.0"', '"Shouldly" Version="4.4.0"'],
+      'a change in a method that the record does not name': ['FullstackTemplate.Bff/Sessions/Store.cs', 'ReadAsync() => Task.CompletedTask', 'ReadAsync() => Task.Delay(1)'],
+      'a change in PrepareWrite': [appDbContextPath, 'return deleted;', 'return deleted.AsReadOnly();'],
+      'a BackWave bump': ['Directory.Packages.props', '"BackWave" Version="1.9.0"', '"BackWave" Version="1.10.0"'],
+      'a change in a method of a class that the record names': ['FullstackTemplate.Bff/Sessions/Store.cs', 'return Task.CompletedTask;', 'return Task.Delay(1);'],
+      'a change in a named method': ['FullstackTemplate.Bff/Sessions/Store.cs', 'CreateAsync() => Task.CompletedTask', 'CreateAsync() => Task.Delay(1)'],
+    }
+    const counted = {
+      'a new DbSet in AppDbContext.cs': [],
+      'a change in another method of AppDbContext.cs': [],
+      'a Shouldly bump': [],
+      'a change in a method that the record does not name': [],
+      // PrepareWrite holds the EntityState.Deleted that the membership record names.
+      'a change in PrepareWrite': ['object-storage-lifecycle', 'membership-lifecycle'],
+      'a BackWave bump': ['object-storage-lifecycle'],
+      'a change in a method of a class that the record names': ['bff-session-lifecycle'],
+      'a change in a named method': ['bff-session-lifecycle'],
+    }
+
+    for (const [name, [path, from, to]] of Object.entries(changes)) {
+      const models = counted[name]
+
+      it(`${models.length === 0 ? 'ignores' : 'counts'} ${name}`, () => {
+        const repo = makeRepo()
+        const start = repo.git('rev-parse', 'HEAD')
+        repo.edit(path, from, to)
+        repo.commit(`chore: ${name}`)
+
+        const result = repo.run('--base', 'HEAD')
+        const changed = repo.run('--changed', start)
+
+        assert.equal(result.status, models.length === 0 ? 0 : 1, result.stderr)
+        for (const model of Object.keys(skills)) {
+          assert.equal(result.stderr.includes(`the ${model} model covers`), models.includes(model), `${model}: ${result.stderr}`)
+          assert.equal(changed.stdout.includes(`/${model}/check.sh`), models.includes(model), `${model}: ${changed.stdout}`)
+        }
+      })
+    }
+  })
+
+  it('picks the check of a model whose folder changed', () => {
+    const repo = makeRepo()
+    const start = repo.git('rev-parse', 'HEAD')
+    repo.write('.agents/skills/membership-lifecycle/model/Spec.tla', '---- MODULE Spec ----\n\\* changed\n====\n')
+    repo.commit('docs: change the membership model')
+
+    const changed = repo.run('--changed', start)
+
+    assert.equal(changed.stdout.trim(), '.agents/skills/membership-lifecycle/check.sh')
+  })
+
   it('warns and skips a model whose sync commit is not in the repo, as in an app that init.cs made', () => {
     const repo = makeRepo()
     repo.setSync('membership-lifecycle', 'deadbeef')

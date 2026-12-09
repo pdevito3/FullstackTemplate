@@ -26,13 +26,29 @@ public partial class AppHostPinTests
         var otherVersions = XDocument.Load(Path.Combine(root, "Directory.Packages.props"))
             .Descendants("PackageVersion")
             .Where(package => package.Attribute("Include")!.Value.StartsWith("Aspire.", StringComparison.Ordinal))
-            .Where(package => package.Attribute("Version")!.Value != sdkVersion)
+            .Where(package => !HasSdkVersion(package.Attribute("Version")!.Value, sdkVersion))
             .Select(package => $"{package.Attribute("Include")!.Value} {package.Attribute("Version")!.Value}");
 
         // Assert
         otherVersions.ShouldBeEmpty(
-            $"Each Aspire.* package in Directory.Packages.props must have the version of {sdk} in FullstackTemplate.AppHost.csproj. " +
+            $"Each Aspire.* package in Directory.Packages.props must have the version of {sdk} in FullstackTemplate.AppHost.csproj, or its -preview. " +
             "Run `aspire update`, or set these packages to the SDK version");
+    }
+
+    [Test]
+    [Arguments("13.6.5", true)]
+    [Arguments("13.6.5-preview.1.26123.4", true)]
+    [Arguments("13.6.4", false)]
+    [Arguments("13.6.50", false)]
+    [Arguments("13.6.5-rc.1", false)]
+    [Arguments("13.6.4-preview.1.26123.4", false)]
+    public void an_aspire_package_has_the_sdk_version_or_its_preview(string version, bool expected)
+    {
+        // Act
+        var result = HasSdkVersion(version, "13.6.5");
+
+        // Assert
+        result.ShouldBe(expected);
     }
 
     [Test]
@@ -69,6 +85,10 @@ public partial class AppHostPinTests
 
     [GeneratedRegex(@"^\d+\.\d+\.\d+(-[\w.]+)?$")]
     private static partial Regex ExactPatchTag();
+
+    // An integration such as Aspire.Hosting.Keycloak ships only as a preview of the SDK version.
+    private static bool HasSdkVersion(string version, string sdkVersion) =>
+        version == sdkVersion || version.StartsWith($"{sdkVersion}-preview.", StringComparison.Ordinal);
 
     private static Task<IDistributedApplicationTestingBuilder> CreateRunAsync(string provider) =>
         DistributedApplicationTestingBuilder.CreateAsync(

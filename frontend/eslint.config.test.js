@@ -615,12 +615,14 @@ describe('spa/permission-check', () => {
   me.permissions.includes('manage_users'),
   permissions.some((p) => p === 'manage_users'),
   me.permissions.find((p) => p.startsWith('manage')),
+  permissions.every((p) => p !== \`manage_users\`),
   permissions.filter((p) => p !== removed),
   permissions.find((p) => p === removed),
+  permissions.filter((p) => p.trim() !== ''),
 ]
 `
 
-    expect(syntaxReports('permission-check', permissionCheckRules, code)).toEqual([2, 3, 4])
+    expect(syntaxReports('permission-check', permissionCheckRules, code)).toEqual([2, 3, 4, 5])
   })
 })
 

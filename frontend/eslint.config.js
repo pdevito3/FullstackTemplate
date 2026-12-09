@@ -721,7 +721,7 @@ export const permissionCheckRules = [
     message: permissionCheckMessage,
   },
   {
-    selector: "CallExpression[callee.property.name=/^(some|every|find|findIndex|filter)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i]):has(Literal)",
+    selector: "CallExpression[callee.property.name=/^(some|every|find|findIndex|filter)$/]:matches([callee.object.name=/^permissions$/i], [callee.object.property.name=/^permissions$/i]):matches(:has(BinaryExpression[operator=/^[!=]==?$/] > :matches(Literal[value=/./], TemplateLiteral[expressions.length=0])), :has(CallExpression > Literal.arguments[value=/./]))",
     message: permissionCheckMessage,
   },
 ]

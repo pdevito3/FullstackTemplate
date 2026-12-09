@@ -17,6 +17,10 @@
 // change in PrepareWrite, so a new DbSet does not count. In a .cs file, a change counts when the changed line, the member
 // that holds it, or the header of a type that holds it contains the name. In another file, only the changed line counts.
 // A record that names `Type.Member` with no file names Member of the covered file that declares Type.
+//
+// When scripts/init.cs renames the template, it writes the forms of the template name and of the app name to
+// scripts/init-rename.json. A changed file whose text and path at the end of a change are the rename of a file at the
+// start of the change is not a change. Thus the commit of init.cs is no change to covered code or to a model folder.
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -194,7 +198,32 @@ function gitLines(...args) {
 }
 
 function touches(from, to, paths) {
-  return git('diff', '--name-only', from, to, '--', ...paths).trim() !== ''
+  return changedFiles(from, to, paths).length > 0
+}
+
+// The files that a change adds, deletes, or modifies, less each file that the change only renames as init.cs does.
+function changedFiles(from, to, paths) {
+  return gitLines('diff', '--no-renames', '--name-only', from, to, '--', ...paths).filter((file) => !onlyRenamed(from, to, file))
+}
+
+const rename = renameOfInit()
+
+// The rename that init.cs did, from the record that it wrote, or undefined in a repo that init.cs did not rename.
+function renameOfInit() {
+  const record = 'scripts/init-rename.json'
+  if (!existsSync(record)) return undefined
+  const { pattern, names } = JSON.parse(readFileSync(record, 'utf8'))
+  const forms = new RegExp(pattern, 'g')
+  return (text) => text.replace(forms, (match) => names[match])
+}
+
+const treeFiles = new Map()
+
+function onlyRenamed(from, to, file) {
+  if (!rename || !gitOk('cat-file', '-e', `${to}:${file}`)) return false
+  if (!treeFiles.has(from)) treeFiles.set(from, gitLines('ls-tree', '-r', '--name-only', from))
+  const origin = treeFiles.get(from).find((path) => rename(path) === file)
+  return origin !== undefined && rename(git('show', `${from}:${origin}`)) === git('show', `${to}:${file}`)
 }
 
 // The name that a change must contain: the last word of a C# member chain, or the whole name of a query or an index.
@@ -204,7 +233,7 @@ function nameInCode(name) {
 
 // The covered files that a change touches. The header comment tells when a change touches a file.
 function touchedFiles(from, to, coverage) {
-  return gitLines('diff', '--no-renames', '--name-only', from, to, '--', ...coverage.paths).filter((file) => {
+  return changedFiles(from, to, coverage.paths).filter((file) => {
     const names = coverage.members.get(file)
     if (!names) return true
     const pattern = new RegExp(String.raw`\b(${[...names].map((name) => nameInCode(name).replaceAll('.', '\\.')).join('|')})\b`)

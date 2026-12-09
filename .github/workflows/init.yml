@@ -77,7 +77,7 @@ jobs:
             cd "$GITHUB_WORKSPACE"
           done
           cd ../older-Acme.Shop
-          if git grep -inP '(?<!pdevito3/)fullstack|full[ ._-]stack[ ._-]?template' -- ':!scripts/init.cs'; then exit 1; fi
+          if git grep -inP '(?<!pdevito3/)fullstack|full[ ._-]stack[ ._-]?template' -- ':!scripts/init.cs' ':!scripts/init-rename.json'; then exit 1; fi
 
       - name: Prove the raw string script on a seeded file
         working-directory: ../older-Acme.Shop
@@ -167,7 +167,7 @@ jobs:
       # The links to the upstream repo keep the template name, and the README loses its init section
       - name: Fail if the template name is left or an upstream link changed
         run: |
-          if git grep -inP '(?<!pdevito3/)fullstack|full[ ._-]stack[ ._-]?template' -- ':!scripts/init.cs'; then exit 1; fi
+          if git grep -inP '(?<!pdevito3/)fullstack|full[ ._-]stack[ ._-]?template' -- ':!scripts/init.cs' ':!scripts/init-rename.json'; then exit 1; fi
           grep -q '<title>Acme Shop</title>' frontend/index.html
           git grep -q 'github.com/pdevito3/FullstackTemplate/issues' -- docs
           if git grep -n 'init.cs' -- README.md; then exit 1; fi

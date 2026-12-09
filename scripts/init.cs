@@ -9,6 +9,8 @@
 
 using System.Diagnostics;
 using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 const string Usage = """
@@ -118,6 +120,10 @@ internal sealed partial class AppRepo(string root)
     // This script holds the template name, and it must find it again on a second run, so the rename skips it.
     private const string ThisScript = "scripts/init.cs";
 
+    // The forms of the template name and of the app name. scripts/check-model-sync.mjs reads them, so that the commit of
+    // the rename is no change to the code that a formal model covers.
+    private const string RenameRecord = "scripts/init-rename.json";
+
     // The files and folders that only this repo uses, with the paths before the rename. The CI job of this script can
     // run only before the rename. The OpenID conformance suite tests the BFF of this repo, and it needs a provider and
     // a userinfo check in the server that an app has no use for. An app reads the merge script from the template remote
@@ -189,11 +195,12 @@ internal sealed partial class AppRepo(string root)
 
         // git lists a deleted file until the next commit, so skip each file that is gone
         var files = GitFiles().Where(file => file != ThisScript && File.Exists(Path.Combine(root, file))).ToList();
+        var forms = NameForms(newName, displayName);
         var userSecretsId = Guid.NewGuid().ToString();
         var changed = 0;
         foreach (var file in files)
         {
-            if (ReplaceInFile(Path.Combine(root, file), text => RemoveRepoOnlyText(ReplaceName(text, newName, displayName)).Replace(TemplateUserSecretsId, userSecretsId, StringComparison.Ordinal)))
+            if (ReplaceInFile(Path.Combine(root, file), text => RemoveRepoOnlyText(ReplaceName(text, forms)).Replace(TemplateUserSecretsId, userSecretsId, StringComparison.Ordinal)))
                 changed++;
         }
 
@@ -201,24 +208,40 @@ internal sealed partial class AppRepo(string root)
         var folders = files
             .SelectMany(Ancestors)
             .Distinct()
-            .Where(folder => ReplaceName(Path.GetFileName(folder), newName, displayName) != Path.GetFileName(folder))
+            .Where(folder => ReplaceName(Path.GetFileName(folder), forms) != Path.GetFileName(folder))
             .OrderByDescending(folder => folder.Count(c => c == '/'));
         foreach (var folder in folders)
         {
             var parent = Path.GetDirectoryName(folder) ?? "";
-            Directory.Move(Path.Combine(root, folder), Path.Combine(root, parent, ReplaceName(Path.GetFileName(folder), newName, displayName)));
+            Directory.Move(Path.Combine(root, folder), Path.Combine(root, parent, ReplaceName(Path.GetFileName(folder), forms)));
         }
 
         foreach (var file in files)
         {
-            var folder = ReplaceName(Path.GetDirectoryName(file) ?? "", newName, displayName);
+            var folder = ReplaceName(Path.GetDirectoryName(file) ?? "", forms);
             var source = Path.Combine(root, folder, Path.GetFileName(file));
-            var target = Path.Combine(root, folder, ReplaceName(Path.GetFileName(file), newName, displayName));
+            var target = Path.Combine(root, folder, ReplaceName(Path.GetFileName(file), forms));
             if (source != target && File.Exists(source))
                 File.Move(source, target);
         }
 
+        WriteRenameRecord(forms);
         Console.WriteLine($"Renamed {TemplateName} to {newName}, with the display name {displayName}, in {changed} files.");
+    }
+
+    private void WriteRenameRecord(Dictionary<string, string> forms)
+    {
+        using var file = File.Create(Path.Combine(root, RenameRecord));
+        using var json = new Utf8JsonWriter(file, new JsonWriterOptions { Indented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        json.WriteStartObject();
+        json.WriteString("pattern", NameFormsPattern().ToString());
+        json.WriteStartObject("names");
+        foreach (var (form, name) in forms)
+            json.WriteString(form, name);
+        json.WriteEndObject();
+        json.WriteEndObject();
+        json.Flush();
+        file.Write("\n"u8);
     }
 
     public void SetAuthProvider(string provider)
@@ -241,14 +264,18 @@ internal sealed partial class AppRepo(string root)
     // One pass, so that a new name that holds the template name is not replaced again.
     // Aspire names the project types with underscores, for example Projects.Acme_Shop_Server.
     // The links to the upstream repo, github.com/pdevito3/FullstackTemplate, keep the template name.
-    private static string ReplaceName(string text, string newName, string displayName) => NameFormsPattern().Replace(text, match => match.Value switch
+    private static string ReplaceName(string text, Dictionary<string, string> forms) =>
+        NameFormsPattern().Replace(text, match => forms[match.Value]);
+
+    // Each form of the template name that NameFormsPattern matches, with the form of the new name that replaces it
+    private static Dictionary<string, string> NameForms(string newName, string displayName) => new(StringComparer.Ordinal)
     {
-        TemplateName => newName,
-        "fullstacktemplate" => newName.ToLowerInvariant(),
-        "fullstack-template" => newName.ToLowerInvariant().Replace('.', '-'),
-        "Fullstack Template" => displayName,
-        _ => $"Projects.{newName.Replace('.', '_')}_",
-    });
+        [$"Projects.{TemplateName}_"] = $"Projects.{newName.Replace('.', '_')}_",
+        [TemplateName] = newName,
+        ["fullstacktemplate"] = newName.ToLowerInvariant(),
+        ["fullstack-template"] = newName.ToLowerInvariant().Replace('.', '-'),
+        ["Fullstack Template"] = displayName,
+    };
 
     // Removes each section between init:start and init:end comments, such as the README section that tells how to run
     // this script, with the blank line before it, so that no double blank line stays. Then removes the package.json

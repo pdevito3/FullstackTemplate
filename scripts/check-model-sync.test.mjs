@@ -1,7 +1,7 @@
 // Runs check-model-sync.mjs in small git repos that hold the three model skills and the code that they cover.
 // node --test scripts/check-model-sync.test.mjs
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { after, describe, it } from 'node:test'
@@ -152,6 +152,41 @@ function makeRepo() {
   return { dir, git, write, read, edit, commit, setSync, run }
 }
 
+// The record that scripts/init.cs writes when it renames the template to Acme.Shop.
+const initRename = {
+  pattern: 'Projects\\.FullstackTemplate_|(?<!pdevito3/)FullstackTemplate|(?<!pdevito3/)fullstacktemplate|fullstack-template|Fullstack Template',
+  names: {
+    'Projects.FullstackTemplate_': 'Projects.Acme_Shop_',
+    FullstackTemplate: 'Acme.Shop',
+    fullstacktemplate: 'acme.shop',
+    'fullstack-template': 'acme-shop',
+    'Fullstack Template': 'Acme Shop',
+  },
+}
+
+// Does what scripts/init.cs does to a clone of the template, with this script in it, then makes the change of `alsoDo`,
+// and commits the result. Returns a function that runs the renamed copy of the script, as the app runs it.
+function makeApp(repo, alsoDo = () => {}) {
+  mkdirSync(join(repo.dir, 'scripts'), { recursive: true })
+  copyFileSync(script, join(repo.dir, 'scripts/check-model-sync.mjs'))
+  repo.commit('chore: add the model sync script')
+  const rename = (text) => text.replace(new RegExp(initRename.pattern, 'g'), (match) => initRename.names[match])
+  for (const file of repo.git('ls-files').split('\n')) {
+    repo.write(file, rename(repo.read(file)))
+    if (rename(file) !== file) {
+      mkdirSync(dirname(join(repo.dir, rename(file))), { recursive: true })
+      renameSync(join(repo.dir, file), join(repo.dir, rename(file)))
+    }
+  }
+  repo.write('scripts/init-rename.json', `${JSON.stringify(initRename, null, 2)}\n`)
+  alsoDo()
+  repo.commit('chore: make Acme.Shop')
+  return (...args) => {
+    const result = spawnSync(process.execPath, ['scripts/check-model-sync.mjs', ...args], { cwd: repo.dir, encoding: 'utf8' })
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr }
+  }
+}
+
 const insidePrepareWrite = ['.Where(e => e.State == EntityState.Deleted).ToList();', '.Where(e => e.State == EntityState.Deleted).ToArray();']
 const appDbContextPath = 'FullstackTemplate.Server/Databases/AppDbContext.cs'
 
@@ -284,6 +319,44 @@ describe('check-model-sync', () => {
 
     assert.equal(result.status, 1)
     assert.match(result.stderr, /membership-lifecycle\/SKILL\.md: the sync commit [0-9a-f]+ is not in the history of HEAD/)
+  })
+
+  it('passes the commit of init.cs, which only renames the covered code and the model folders', () => {
+    const repo = makeRepo()
+    const runApp = makeApp(repo)
+
+    const result = runApp('--base', 'HEAD')
+    const changed = runApp('--changed', 'HEAD^1')
+
+    assert.ok(repo.read('Acme.Shop.Server/Databases/AppDbContext.cs').includes('namespace Acme.Shop.Server.Databases;'))
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /3 of the 3 formal models are in sync/)
+    assert.equal(changed.stdout, '')
+  })
+
+  it('fails a change to covered code after the commit of init.cs', () => {
+    const repo = makeRepo()
+    const runApp = makeApp(repo)
+    repo.edit('Acme.Shop.Server/Databases/AppDbContext.cs', ...insidePrepareWrite)
+    repo.commit('fix: change PrepareWrite')
+
+    const result = runApp('--base', 'HEAD')
+    const changed = runApp('--changed', 'HEAD^1')
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /fix: change PrepareWrite changes code that the object-storage-lifecycle model covers/)
+    assert.match(result.stderr, /Changed covered files: Acme\.Shop\.Server\/Databases\/AppDbContext\.cs/)
+    assert.match(changed.stdout, /object-storage-lifecycle\/check\.sh/)
+  })
+
+  it('counts a commit of init.cs that also changes covered code', () => {
+    const repo = makeRepo()
+    const runApp = makeApp(repo, () => repo.edit('Acme.Shop.Server/Databases/AppDbContext.cs', ...insidePrepareWrite))
+
+    const result = runApp('--base', 'HEAD')
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /chore: make Acme\.Shop changes code that the object-storage-lifecycle model covers/)
   })
 
   it('fails in a shallow clone, where a sync commit can be missing for another reason', () => {

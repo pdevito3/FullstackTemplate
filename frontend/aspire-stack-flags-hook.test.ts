@@ -75,6 +75,7 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'dotnet aspire start --isolated=false --apphost FullstackTemplate.AppHost',
     'dotnet aspire start --isolated false --apphost FullstackTemplate.AppHost',
     'timeout 600 dotnet aspire start --non-interactive --apphost FullstackTemplate.AppHost',
+    'dotnet aspire start --dashboard-url http://localhost:18888',
   ])('refuses %s in a worktree, which has no --isolated', (command) => {
     const result = runHook(command, worktree)
 

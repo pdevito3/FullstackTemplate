@@ -16,6 +16,19 @@ if (args.Length > 0)
     return 1;
 }
 
+// A CI run that writes the baselines from the code cannot fail, so it would turn the freeze off. A developer shell that
+// sets CI looks the same as a CI pipeline, so the script refuses both.
+if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
+{
+    Console.Error.WriteLine("""
+        The CI variable is set, so the script writes no baseline: in a CI pipeline, it would write the baselines from the
+        code, and the freeze could not fail. If your shell sets CI by accident, run the script without it:
+          env -u CI dotnet run scripts/freeze-contracts.cs
+        In PowerShell, run Remove-Item Env:CI first.
+        """);
+    return 1;
+}
+
 // SAFETY: dotnet run sets EntryPointFileDirectoryPath for a file-based script.
 var root = Path.GetFullPath(Path.Combine((string)AppContext.GetData("EntryPointFileDirectoryPath")!, ".."));
 var freeze = XDocument.Load(Path.Combine(root, "Directory.Build.props")).Descendants("FreezeContracts").FirstOrDefault()?.Value.Trim();
@@ -36,9 +49,6 @@ var startInfo = new ProcessStartInfo("dotnet",
     WorkingDirectory = root,
 };
 startInfo.Environment["FREEZE_CONTRACTS_WRITE"] = "1";
-// A freeze test writes no baseline when CI is set, so that a CI run cannot write the baseline from the code. A
-// developer shell can also set CI, so the script removes it.
-startInfo.Environment.Remove("CI");
 using var test = Process.Start(startInfo);
 if (test is null)
 {

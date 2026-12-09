@@ -630,7 +630,7 @@ describe('spa/kebab-case-file', () => {
     .some((message) => message.ruleId === 'spa/kebab-case-file')
 
   it('takes the file names of TanStack Router and refuses a name that is not kebab case', () => {
-    const routes = ['__root.tsx', '_layout.tsx', 'users/$id.tsx', 'rooms/$roomId/beds/$bedId.tsx', 'files/$.tsx', 'posts.$id.tsx', 'users/$id.edit.tsx', '(admin)/user-list.tsx', 'posts_.$id.tsx', '$id_.tsx', '-components.tsx', '{-$lang}.tsx', 'posts[.]json.tsx']
+    const routes = ['__root.tsx', '_layout.tsx', 'users/$id.tsx', 'rooms/$roomId/beds/$bedId.tsx', 'files/$.tsx', 'posts.$id.tsx', 'users/$id.edit.tsx', '(admin)/user-list.tsx', 'posts_.$id.tsx', '$id_.tsx', '-components.tsx', '{-$lang}.tsx', 'posts[.]json.tsx', 'post-{$postId}.tsx', '{$id}-edit.tsx', 'files.{$}.tsx', '$user_id.tsx']
 
     expect(routes.filter((name) => misnamed(`src/routes/${name}`))).toEqual([])
     expect(['src/components/UserCard.tsx', 'src/routes/UserList.tsx', 'src/routes/$Id.tsx'].filter((name) => misnamed(name))).toEqual([

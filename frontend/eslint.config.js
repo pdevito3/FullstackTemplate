@@ -691,8 +691,13 @@ const barrelRules = [{
   message: 'Do not make a barrel file. Import from the file that has the code. An index.ts holds code or types of its own.',
 }]
 const kebabCaseName = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*\.tsx?$/
-// TanStack Router reads a prefix of a route file: $ for a path param, _ for a pathless route, and __root for the root.
-const routeSegment = '-?(\\$[a-z][a-zA-Z0-9]*_?|\\$|\\{-\\$[a-z][a-zA-Z0-9]*\\}|(\\$|_{1,2})?[a-z0-9]+(-[a-z0-9]+)*_?)(\\[\\.\\][a-z0-9]+)*'
+// TanStack Router reads the parts of a route file name: $name or {$name} for a path param (with text before or after the
+// braces), {-$name} for an optional param, $ or {$} for the rest of the path, _ for a pathless route, and __root for
+// the root.
+const routeWord = '[a-z0-9]+(-[a-z0-9]+)*'
+const routeParam = '\\$[a-z_][a-zA-Z0-9_]*'
+const bracedParam = `(${routeWord}-?)?\\{(-?${routeParam}|\\$)\\}(-?${routeWord})?`
+const routeSegment = `-?(\\$|${routeParam}|${bracedParam}|(_{1,2})?${routeWord})_?(\\[\\.\\]${routeWord})*`
 const routeFileName = new RegExp(`^${routeSegment}(\\.${routeSegment})*\\.tsx?$`)
 const kebabCaseFileRule = {
   meta: { type: 'problem', schema: [], messages: { name: 'Name the file in kebab case, such as `user-card.tsx`: lowercase words joined by a dash.' } },

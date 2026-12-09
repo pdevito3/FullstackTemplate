@@ -57,7 +57,7 @@ The `new-feature` job of CI is in [scripts/ci/new-feature.cs](../scripts/ci/new-
 dotnet run scripts/ci/new-feature.cs
 ```
 
-The script works on a throwaway copy of the checkout, with your uncommitted changes in the copy. It does not change the checkout. A pass deletes the copy. A failure names the step and keeps the copy, for its logs and test reports. The script needs the .NET SDK band of CI (10.0.4xx), Docker, and buf.
+The script works on a throwaway copy of the checkout, with your uncommitted changes in the copy. It does not change the checkout. A pass deletes the copy. A failure names the step and keeps the copy, for its logs and test reports. The script needs the .NET SDK band of CI (10.0.4xx), Docker, buf, and pnpm.
 
 <!-- example:start -->
 The `without-examples` job of CI runs the script, runs it again to prove that the second run changes nothing, and fails if an example name stays in a tracked file. Then it builds the app and runs all of the tests. The other CI jobs test the app with the examples.
@@ -68,7 +68,7 @@ The steps of the job are in [scripts/ci/examples/without-examples.cs](../scripts
 dotnet run scripts/ci/examples/without-examples.cs
 ```
 
-To run the `new-feature` job on an app with no examples, as its second matrix entry does, run `dotnet run scripts/ci/new-feature.cs -- --examples remove`. This also needs pnpm.
+To run the `new-feature` job on an app with no examples, as its second matrix entry does, run `dotnet run scripts/ci/new-feature.cs -- --examples remove`.
 
 The name check skips the `.Designer.cs` file of each migration. EF Core writes the full model into that file when it adds the migration, so each migration that you add while the examples are in the app names the example entities. This is harmless. The file names each entity in a string, so the app builds with no example code. EF Core reads the file only for the model at its own migration, and a new migration compares the model with the snapshot, which the script writes again.
 

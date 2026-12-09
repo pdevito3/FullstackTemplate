@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using FullstackTemplate.FunctionalTests.FunctionalTests.Access;
 using FullstackTemplate.Server.Domain;
 using FullstackTemplate.Server.Resources;
+using FullstackTemplate.Server.Resources.Entrypoints.Http;
 using Shouldly;
 using static OpenApiDocumentTests;
 
@@ -115,16 +116,37 @@ public class OpenApiOperationContractTests
             .Select(o => $"{o.Name}: RaceRetryBehavior gives 409 when its command loses each race. Add "
                 + ".ProducesValidationProblem(StatusCodes.Status409Conflict) to the endpoint.")
             .ToList();
-        var unmatched = racedFeatures.Except(raced.Select(o => o.Operation["operationId"]!.GetValue<string>()))
-            .Order(StringComparer.Ordinal)
-            .Select(feature => $"{feature}: no operation has this name, so the test cannot read its 409. Pass the name of "
-                + "the feature to .WithName of the endpoint.")
-            .ToList();
+        // Reflection, a test: it reads the name of each HTTP endpoint class
+        var endpoints = typeof(IEndpoint).Assembly.GetTypes()
+            .Where(type => type.IsAssignableTo(typeof(IEndpoint)))
+            .Select(type => type.Name)
+            .ToHashSet(StringComparer.Ordinal);
+        var unmatched = UnmatchedRacedFeatures(racedFeatures, endpoints, raced.Select(o => o.Operation["operationId"]!.GetValue<string>()));
 
         // Assert
         raced.ShouldNotBeEmpty();
         gaps.ShouldBeEmpty();
         unmatched.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void a_raced_command_with_no_http_endpoint_needs_no_operation()
+    {
+        // Act
+        var unmatched = UnmatchedRacedFeatures(["CancelThing"], ["GetThingEndpoint"], ["GetThing"]);
+
+        // Assert
+        unmatched.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void a_raced_command_with_an_http_endpoint_needs_an_operation_of_its_name()
+    {
+        // Act
+        var unmatched = UnmatchedRacedFeatures(["CancelThing"], ["CancelThingEndpoint"], ["StopThing"]);
+
+        // Assert
+        unmatched.ShouldHaveSingleItem().ShouldStartWith("CancelThing:");
     }
 
     [Test]
@@ -262,6 +284,17 @@ public class OpenApiOperationContractTests
         lists.ShouldNotBeEmpty();
         gaps.ShouldBeEmpty();
     }
+
+    // Each entrypoint is optional, so a raced command with only a gRPC or an MCP entrypoint has no operation. Its HTTP
+    // endpoint is the class [Feature]Endpoint (docs/backend/endpoints.md).
+    private static List<string> UnmatchedRacedFeatures(IEnumerable<string> racedFeatures, HashSet<string> endpoints,
+        IEnumerable<string> operationIds)
+        => racedFeatures.Where(feature => endpoints.Contains($"{feature}Endpoint"))
+            .Except(operationIds)
+            .Order(StringComparer.Ordinal)
+            .Select(feature => $"{feature}: its endpoint has no operation of this name, so the test cannot read its 409. "
+                + "Pass the name of the feature to .WithName of the endpoint.")
+            .ToList();
 
     private static IEnumerable<string> RequiredDetailProperties(string dto)
         => DetailsWithNoActions.Any(d => d.Dto == dto) ? ["version"] : ["allowedActions", "version"];

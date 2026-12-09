@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process'
 import { ESLint, Linter } from 'eslint'
 import tseslint from 'typescript-eslint'
 import { describe, expect, it } from 'vitest'
@@ -548,58 +547,42 @@ describe('anti-slop rules', { timeout: 60_000 }, () => {
 
 })
 
-describe('spa/no-guard-disable', () => {
-  const disabledRules = (code) => new Linter({ configType: 'flat' })
-    .verify(code, [{ files: ['**/*.ts'], plugins: { spa: spaChecksPlugin }, rules: { 'spa/no-guard-disable': 'error' } }], 'src/plant.ts')
-    .filter((message) => message.ruleId === 'spa/no-guard-disable')
-    .map((message) => message.message.split('.')[0])
+describe('inline config', { timeout: 60_000 }, () => {
+  const effectCopy = `import { useEffect, useState } from 'react'
 
-  it('reports a disable of a react-hooks or an anti-slop rule, also in a list and with a reason', () => {
-    const code = `// eslint-disable-next-line react-hooks/exhaustive-deps
-const a = 1
-// eslint-disable-next-line no-console, anti-slop/no-object-parameters -- a reason
-const b = 2
-const c = 3 // eslint-disable-line react-hooks/rules-of-hooks
+export function useQuad(value: number) {
+  const [quad, setQuad] = useState(0)
+  useEffect(() => {
+    setQuad(value * 4)
+  }, [value])
+
+  return quad
+}
 `
+  const problemsOf = async (code) => {
+    const eslint = new ESLint({
+      cwd: import.meta.dirname,
+      overrideConfig: { languageOptions: { parserOptions: { disallowAutomaticSingleRunInference: true } } },
+    })
+    const [result] = await eslint.lintText(code, { filePath: 'src/components/query-error.tsx' })
+    return result.messages.map((message) => message.ruleId ?? `${message.severity === 1 ? 'warning' : 'error'}: ${message.message.split(' has ')[0]}`)
+  }
 
-    expect(disabledRules(code)).toEqual([
-      'Do not turn off the rule react-hooks/exhaustive-deps',
-      'Do not turn off the rule anti-slop/no-object-parameters',
-      'Do not turn off the rule react-hooks/rules-of-hooks',
-    ])
-  })
+  it.each([
+    '/* eslint-disable */',
+    '/* eslint-disable react-hooks/set-state-in-effect */',
+    '// eslint-disable-next-line react-hooks/set-state-in-effect',
+    '/* eslint react-hooks/set-state-in-effect: "off" */',
+    '/* eslint react-hooks/set-state-in-effect: 0x0 */',
+    '/* eslint react-hooks/set-state-in-effect: 0.0 */',
+    '/* eslint react-hooks/set-state-in-effect: -0 */',
+    '/* eslint react-hooks/set-state-in-effect: 0e0 */',
+  ])('does not turn off a rule with %s, and warns on the comment', async (comment) => {
+    const code = comment.startsWith('// eslint-disable-next-line')
+      ? effectCopy.replace('    setQuad', `    ${comment}\n    setQuad`)
+      : `${comment}\n${effectCopy}`
 
-  it('reports a disable of all rules for the next line, and takes a disable of another rule', () => {
-    const code = `// eslint-disable-next-line
-const a = 1
-// eslint-disable-next-line no-restricted-syntax -- the label has no role
-const b = 2
-`
-
-    expect(disabledRules(code)).toEqual(['Do not turn off all rules'])
-  })
-
-  it('reports a guarded rule that an inline config turns off, and takes one that it turns on', () => {
-    const code = `/* eslint react-hooks/exhaustive-deps: "off", no-console: 0 */
-/* eslint anti-slop/no-object-parameters: 0 */
-/* eslint react-hooks/rules-of-hooks: ["off"] */
-// eslint-disable-next-line spa/no-guard-disable
-/* eslint react-hooks/rules-of-hooks: "error" */
-const a = 1
-`
-
-    expect(disabledRules(code)).toEqual([
-      'Do not turn off the rule react-hooks/exhaustive-deps',
-      'Do not turn off the rule anti-slop/no-object-parameters',
-      'Do not turn off the rule react-hooks/rules-of-hooks',
-      'Do not turn off the rule spa/no-guard-disable',
-    ])
-  })
-
-  it('finds no comment that turns off the guard itself, which the guard cannot report', () => {
-    const found = spawnSync('git', ['grep', '-l', '-E', 'eslint.*spa/no-guard-disable', '--', 'src', 'tests', 'e2e'], { cwd: import.meta.dirname, encoding: 'utf8' })
-
-    expect(found.stdout).toBe('')
+    expect(await problemsOf(code)).toEqual(expect.arrayContaining([`warning: '${comment}'`, 'react-hooks/set-state-in-effect']))
   })
 })
 

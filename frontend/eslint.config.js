@@ -795,34 +795,6 @@ const libraryImports = {
   ],
 }
 
-const guardedRules = /^(react-hooks\/|anti-slop\/|spa\/no-guard-disable$)/
-const noGuardDisableRule = {
-  meta: {
-    type: 'problem',
-    schema: [],
-    messages: {
-      disable: 'Do not turn off {{rule}}. Correct the cause of the error. For react-hooks/exhaustive-deps, give the effect each value that it reads, or move the work out of the effect (docs/frontend/client-state.md, "Effects").',
-    },
-  },
-  create(context) {
-    return {
-      Program() {
-        for (const comment of context.sourceCode.getAllComments()) {
-          const directive = /^\s*eslint-disable(?:-next-line|-line)?(?:\s+([^]*?))?(?:\s+--[^]*)?\s*$/.exec(comment.value)
-          const inlineConfig = /^\s*eslint\s+([^]*)$/.exec(comment.value)
-          const rules = directive
-            ? directive[1]?.split(',').map((rule) => rule.trim()).filter(Boolean) ?? []
-            : [...(inlineConfig?.[1].matchAll(/["']?([\w@/-]+)["']?\s*:\s*\[?\s*(["']?)(off|0)\2(?![\w])/g) ?? [])].map((match) => match[1])
-          if (!directive && rules.length === 0)
-            continue
-          for (const rule of rules.length === 0 ? ['all rules'] : rules.filter((name) => guardedRules.test(name)))
-            context.report({ loc: comment.loc, messageId: 'disable', data: { rule: rule === 'all rules' ? 'all rules' : `the rule ${rule}` } })
-        }
-      },
-    }
-  },
-}
-
 // docs/frontend.md, section "Structure": the variants of components/ui live in *-variants.ts, and the hooks in use-*.ts.
 const variantRules = [{
   selector: "CallExpression[callee.name='cva']:not(CallExpression[callee.name='withMergedClasses'] > CallExpression.arguments)",
@@ -910,7 +882,6 @@ export const spaChecksPlugin = {
     'date-strings': restrictedSyntax,
     'test-today': restrictedSyntax,
     'library-imports': restrictedImports,
-    'no-guard-disable': noGuardDisableRule,
     'variants': restrictedSyntax,
     'variant-imports': restrictedSyntax,
     'querykit-text': restrictedSyntax,
@@ -927,11 +898,9 @@ export default tseslint.config(
   // Kubb writes src/api/generated (and one sibling folder for each other API version). Run `pnpm generate:api` to change it.
   { ignores: ['dist', 'dist-functional', 'src/api/generated*', 'src/routeTree.gen.ts', 'tools/eslint/anti-slop/**'] },
   {
-    // docs/frontend/client-state.md, "Effects": correct the cause of a react-hooks or an anti-slop error. Do not turn
-    // the rule off.
-    linterOptions: { reportUnusedDisableDirectives: 'error' },
-    plugins: { spa: spaChecksPlugin },
-    rules: { 'spa/no-guard-disable': 'error' },
+    // docs/frontend/client-state.md, "Effects": correct the cause of an error. A comment cannot turn a rule off. ESLint
+    // warns on each one, and --max-warnings=0 fails the lint. A file that needs a rule off gets a block in this config.
+    linterOptions: { noInlineConfig: true },
   },
   {
     files: ['src/**/*.{ts,tsx}'],

@@ -46,6 +46,10 @@ const recipeRules = [
 
 export default [
   {
+    // A comment cannot turn a rule off, as in eslint.config.js.
+    linterOptions: { noInlineConfig: true },
+  },
+  {
     files: ['.agents/skills/**/*.md'],
     plugins: { markdown },
     processor: 'markdown/markdown',

@@ -76,7 +76,7 @@ Compare the covered files below with the sync commit: `git diff <sync commit> --
 
 ## Coverage record
 
-Sync commit: `50cf23ba` (#553). The model describes these files at this commit.
+Sync commit: `2a96c05b` (#557). The model describes these files at this commit.
 
 - `FullstackTemplate.Server/Domain/Invites/Features/ClaimInvite/ClaimInvite.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
 - `FullstackTemplate.Server/Domain/Invites/Features/RevokeInvite/RevokeInvite.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version

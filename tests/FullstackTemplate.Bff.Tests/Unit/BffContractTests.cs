@@ -16,15 +16,17 @@ public partial class BffContractTests
     public void no_project_uses_a_commercial_duende_package()
     {
         // Arrange
-        var packages = XDocument.Load(Path.Combine(RepositoryRoot(), "Directory.Packages.props"))
-            .Descendants("PackageVersion")
-            .Select(e => (string?)e.Attribute("Include") ?? "");
+        // A project can pin a package that Directory.Packages.props does not list, with VersionOverride
+        var packages = MsBuildFiles(RepositoryRoot())
+            .SelectMany(file => XDocument.Load(file).Descendants()
+                .Where(e => e.Name.LocalName is "PackageVersion" or "PackageReference")
+                .Select(e => (File: Path.GetFileName(file), Package: (string?)e.Attribute("Include") ?? (string?)e.Attribute("Update") ?? "")));
 
         // Act
         var commercial = packages
-            .Where(package => CommercialDuendePackages.Any(prefix => package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
-            .Select(package => $"{package}: it needs a Duende license. The BFF is home rolled, so keep the session, the "
-                + "token refresh, and the proxy in FullstackTemplate.Bff, and remove the package.")
+            .Where(p => CommercialDuendePackages.Any(prefix => p.Package.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            .Select(p => $"{p.Package} in {p.File}: it needs a Duende license. The BFF is home rolled, so keep the session, "
+                + "the token refresh, and the proxy in FullstackTemplate.Bff, and remove the package.")
             .ToList();
 
         // Assert
@@ -72,6 +74,13 @@ public partial class BffContractTests
 
     [GeneratedRegex(@"^const (?<name>\w+) = (?<value>[\d_]+(?: \* [\d_]+)*)$", RegexOptions.Multiline)]
     private static partial Regex SpaConstantPattern();
+
+    private static IEnumerable<string> MsBuildFiles(string directory)
+        => Directory.EnumerateFiles(directory)
+            .Where(file => Path.GetExtension(file) is ".csproj" or ".props" or ".targets")
+            .Concat(Directory.EnumerateDirectories(directory)
+                .Where(child => Path.GetFileName(child) is not ("bin" or "obj" or "node_modules" or ".git"))
+                .SelectMany(MsBuildFiles));
 
     private static string RepositoryRoot()
     {

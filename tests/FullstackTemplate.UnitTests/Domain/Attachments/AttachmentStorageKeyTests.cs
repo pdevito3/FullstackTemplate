@@ -17,10 +17,10 @@ public class AttachmentStorageKeyTests
     private const string HostileFileName = "..evil name.png";
 
     // Each attachment entity, made from an upload with HostileFileName. A new IAttachment adds its entry here.
-    private static readonly Dictionary<Type, Func<string, IAttachment>> CreateEachAttachment = new()
-    {
+    private static readonly (Type Type, Func<string, IAttachment> Create)[] CreateEachAttachment =
+    [
         // example:start
-        [typeof(WorkshopAttachment)] = fileName =>
+        (typeof(WorkshopAttachment), fileName =>
         {
             TestGraph.Start(out _, Clock.Fixed).AddVenue(out _).AddWorkshop(out _)
                 .AddWorkshopAttachment(out var attachment, a =>
@@ -30,9 +30,9 @@ public class AttachmentStorageKeyTests
                     a.Head = SampleFiles.Png;
                 });
             return attachment;
-        },
+        }),
         // example:end
-    };
+    ];
 
     [Test]
     public void each_attachment_entity_has_a_key_test()
@@ -45,7 +45,7 @@ public class AttachmentStorageKeyTests
 
         // Act
         var missing = attachmentTypes
-            .Where(type => !CreateEachAttachment.ContainsKey(type))
+            .Where(type => !CreateEachAttachment.Any(entry => entry.Type == type))
             .Select(type => $"{type.FullName}: add its Create to {nameof(CreateEachAttachment)}, so that the test "
                 + "proves that its storage key holds IDs only.")
             .ToList();
@@ -59,7 +59,7 @@ public class AttachmentStorageKeyTests
     {
         // Act
         var keysWithText = CreateEachAttachment
-            .Select(entry => (Type: entry.Key, Attachment: entry.Value(HostileFileName)))
+            .Select(entry => (entry.Type, Attachment: entry.Create(HostileFileName)))
             .Where(e => !e.Attachment.File.StorageKey.StartsWith(StoredFile.TenantPrefix(e.Attachment.TenantId), StringComparison.Ordinal)
                 || e.Attachment.File.StorageKey.Contains("evil", StringComparison.Ordinal)
                 || e.Attachment.File.StorageKey.Contains("..", StringComparison.Ordinal)

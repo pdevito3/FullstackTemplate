@@ -13,12 +13,12 @@ public class OpenApiOperationContractTests
     private static readonly string[] ChangesOfARecord = ["put", "patch", "delete"];
 
     // The detail DTOs with no allowedActions, each with the reason
-    private static readonly Dictionary<string, string> DetailsWithNoActions = new()
-    {
+    private static readonly (string Dto, string Reason)[] DetailsWithNoActions =
+    [
         // example:start
-        ["VenueDto"] = "A venue has no update and no delete, so it has no action to allow.",
+        ("VenueDto", "A venue has no update and no delete, so it has no action to allow."),
         // example:end
-    };
+    ];
 
     [Test]
     public async Task each_operation_has_a_tag_and_a_summary()
@@ -264,7 +264,7 @@ public class OpenApiOperationContractTests
     }
 
     private static IEnumerable<string> RequiredDetailProperties(string dto)
-        => DetailsWithNoActions.ContainsKey(dto) ? ["version"] : ["allowedActions", "version"];
+        => DetailsWithNoActions.Any(d => d.Dto == dto) ? ["version"] : ["allowedActions", "version"];
 
     private static string? SchemaName(JsonNode? schema)
         => Text(schema?["$ref"] ?? schema?["items"]?["$ref"])?.Split('/')[^1];

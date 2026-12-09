@@ -82,6 +82,46 @@ const fileType = `namespace FullstackTemplate.Server.Domain.Attachments;
 public enum FileType { Pdf }
 `
 
+const user = `namespace FullstackTemplate.Server.Domain.Users;
+
+public class User
+{
+    public static User Create(string name)
+    {
+        var user = new User
+        {
+            Name = name,
+        };
+        user._roles.Add(RoleAssignment.Create(user, Role.Of(name)));
+        user.ComputePermissions();
+        return user;
+    }
+
+    public void Rename(string name)
+    {
+        Name = name;
+        ComputePermissions();
+    }
+
+    private void ComputePermissions()
+    {
+        _permissions.Clear();
+    }
+
+    public static void Listen(Events events)
+    {
+        events.OnRoleChange = change =>
+        {
+            change.Apply();
+        };
+        events.OnRename = rename =>
+        {
+            rename.Apply();
+        };
+    }
+}
+`
+
 const packages = `<Project>
   <ItemGroup>
     <PackageVersion Include="BackWave" Version="1.9.0" />
@@ -121,6 +161,7 @@ Each action names its code.
 Sync commit: \`${sync}\`. The model describes these files at this commit.
 
 - \`FullstackTemplate.Server/Databases/AppDbContext.cs\` - the soft delete of an \`EntityState.Deleted\` entry
+- \`FullstackTemplate.Server/Domain/Users/User.cs\` - the role of a new user (\`Role\`, \`RoleAssignment\`), \`ComputePermissions\`, \`OnRoleChange\`
 `,
   'bff-session-lifecycle': (sync) => `# BFF session
 
@@ -170,6 +211,7 @@ function makeRepo() {
   write('Directory.Packages.props', packages)
   write('FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs', attachmentStorage)
   write('FullstackTemplate.Server/Domain/Attachments/FileType.cs', fileType)
+  write('FullstackTemplate.Server/Domain/Users/User.cs', user)
   const codeCommit = commit('feat: add the covered code')
   for (const [model, skill] of Object.entries(skills)) {
     write(`.agents/skills/${model}/SKILL.md`, skill(codeCommit.slice(0, 8)))
@@ -281,6 +323,11 @@ describe('check-model-sync', () => {
       'a change after a lambda in a named expression-bodied method': ['FullstackTemplate.Bff/Sessions/Store.cs', 'Task.FromResult(true)', 'Task.FromResult(false)'],
       'a change to a file that only a named folder holds': ['FullstackTemplate.Server/Domain/Attachments/FileType.cs', '{ Pdf }', '{ Pdf, Png }'],
       'a change in a method that the record does not name, in a named folder': ['FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs', '=> "get"', '=> "url"'],
+      'a new property in the initializer of a method that holds a named member': ['FullstackTemplate.Server/Domain/Users/User.cs', 'Name = name,', 'Name = name,\n            Nickname = name,'],
+      'a change in a method that calls a named member': ['FullstackTemplate.Server/Domain/Users/User.cs', 'Name = name;', 'Name = name.Trim();'],
+      'a change in a lambda that the record does not name': ['FullstackTemplate.Server/Domain/Users/User.cs', 'rename.Apply();', 'rename.Apply(true);'],
+      'a change to a line that names a covered member': ['FullstackTemplate.Server/Domain/Users/User.cs', 'Role.Of(name)', 'Role.Of(name.Trim())'],
+      'a change in a lambda that the record names': ['FullstackTemplate.Server/Domain/Users/User.cs', 'change.Apply();', 'change.Apply(true);'],
       'a change in a named method in a named folder': ['FullstackTemplate.Server/Domain/Attachments/AttachmentStorage.cs', 'AddAsync() => Task.CompletedTask', 'AddAsync() => Task.Delay(1)'],
     }
     const counted = {
@@ -288,8 +335,7 @@ describe('check-model-sync', () => {
       'a change in another method of AppDbContext.cs': [],
       'a Shouldly bump': [],
       'a change in a method that the record does not name': [],
-      // PrepareWrite holds the EntityState.Deleted that the membership record names.
-      'a change in PrepareWrite': ['object-storage-lifecycle', 'membership-lifecycle'],
+      'a change in PrepareWrite': ['object-storage-lifecycle'],
       'a BackWave bump': ['object-storage-lifecycle'],
       'a change in a method of a class that the record names': ['bff-session-lifecycle'],
       'a change in a named method': ['bff-session-lifecycle'],
@@ -297,6 +343,11 @@ describe('check-model-sync', () => {
       'a change to a file that only a named folder holds': [],
       'a change in a method that the record does not name, in a named folder': [],
       'a change in a named method in a named folder': ['object-storage-lifecycle'],
+      'a new property in the initializer of a method that holds a named member': [],
+      'a change in a method that calls a named member': [],
+      'a change in a lambda that the record does not name': [],
+      'a change to a line that names a covered member': ['membership-lifecycle'],
+      'a change in a lambda that the record names': ['membership-lifecycle'],
     }
 
     for (const [name, [path, from, to]] of Object.entries(changes)) {

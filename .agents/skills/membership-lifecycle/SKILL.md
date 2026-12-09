@@ -88,7 +88,7 @@ Sync commit: `50cf23ba` (#553). The model describes these files at this commit.
 - `FullstackTemplate.Server/Domain/Users/Features/DeleteUser/DeleteUser.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
 - `FullstackTemplate.Server/Domain/Users/TenantManagers.cs` - `CanManage` and its `Needs`, `Decide`, `KeepsAManager`, `ManagerChange.PermissionsAfter`
 - `FullstackTemplate.Server/Domain/Users/ManagerCaseLoader.cs` - `KeepManagerAsync` and its `Refuse`, `LoadManagerCaseAsync`
-- `FullstackTemplate.Server/Domain/Users/User.cs` - `CreateFirstOfTenant` and its `Create`, `UpdateRoles`, `RemovePermission`, `Delete` and its `QueueDelete`, and the permissions of the roles: `ComputePermissions`, `PermissionsWithRoles`, `Override`
+- `FullstackTemplate.Server/Domain/Users/User.cs` - `CreateFirstOfTenant`, the role of a new user and its assignment (`UserRole`, `UserRoleAssignment`), `UpdateRoles`, `RemovePermission`, `Delete` and its `QueueDelete`, and the permissions of the roles: `ComputePermissions`, `PermissionsWithRoles`, `Override`
 - `FullstackTemplate.Server/Domain/Tenants/Features/DeleteTenant/DeleteTenant.cs` - `Handler.Handle`, and `IRunsAgainWhenRaced` on the command, which runs the handler again after a stale version
 - `FullstackTemplate.Server/Databases/TenantOwnedRows.cs` - the whole file: the tenant-owned types and the load of their rows
 - `FullstackTemplate.Server/Databases/RootLock.cs` - the whole file: the SQL of each lock mode, the take, and the free

@@ -16,8 +16,10 @@
 //
 // A change touches covered code when it changes a covered file that the coverage record names with no member, or when it
 // changes a member that the record names for that file. For example, "`AppDbContext.cs`: `PrepareWrite`" counts only a
-// change in PrepareWrite, so a new DbSet does not count. In a .cs file, a change counts when the changed line, the member
-// that holds it, or the header of a type that holds it contains the name. In another file, only the changed line counts.
+// change in PrepareWrite, so a new DbSet does not count. In a .cs file, a change counts when the changed line, the start
+// of its statement, or the head of a block that holds it (a type, a member, or a lambda) contains the name. Thus a new
+// property in the initializer of a named method counts, and a new property in another method does not, also when that
+// method calls a named member. In another file, only the changed line counts.
 // A record that names `Type.Member` with no file names Member of the covered file that declares Type. A folder that the
 // record names, in its git log command or in a sentence, must exist, and it covers nothing: only the files count.
 //
@@ -272,11 +274,9 @@ function changedCode(from, to, file) {
   })
 }
 
-const typeKeyword = /\b(class|record|struct|interface|enum|namespace)\b/
-
-// Returns a function that gives, for a line of C#, the header of each type that holds it, the whole member that holds
-// it, and the start of its statement. git diff --function-context gives neither the type around a method nor the end
-// of an expression-bodied member, so the script finds the braces itself.
+// Returns a function that gives, for a line of C#, the head of each block that holds it, with no comments or strings,
+// and the start of its statement. git diff --function-context gives neither the type around a method nor the lambda
+// around a line, so the script finds the braces itself.
 function enclosingCode(text) {
   // Blank out comments, strings, and chars, so that their braces do not count. Each offset stays the same.
   const code = text.replace(
@@ -294,7 +294,7 @@ function enclosingCode(text) {
       const head = code.slice(statementStart, i)
       // A brace after => is in an expression, such as a pattern or a lambda in an expression-bodied member. The
       // statement goes on after it.
-      open.push({ start: statementStart, open: i, isType: typeKeyword.test(head), inExpression: head.includes('=>') })
+      open.push({ start: statementStart, open: i, inExpression: head.includes('=>') })
       startStatement(i + 1, i + 1)
     } else if (code[i] === '}' && open.length > 0) {
       const block = open.pop()
@@ -308,11 +308,9 @@ function enclosingCode(text) {
   return (number) => {
     const offset = lineStarts[number - 1]
     const holders = blocks.filter((block) => block.open < offset && offset <= block.close).sort((a, b) => a.open - b.open)
-    const member = holders.find((block) => !block.isType)
     const statement = statementStarts.findLast(([at]) => at <= offset)[1]
     return [
-      ...holders.filter((block) => block.isType).map((block) => text.slice(block.start, block.open)),
-      member ? text.slice(member.start, member.close + 1) : '',
+      ...holders.map((block) => code.slice(block.start, block.open)),
       text.slice(statement, offset),
     ].join('\n')
   }

@@ -267,7 +267,7 @@ jobs:
         # echo would hide that status.
         run: |
           checks=$(node scripts/check-model-sync.mjs --changed "$SINCE")
-          echo "checks=$(echo $checks)" >> "$GITHUB_OUTPUT"
+          echo "checks=${checks//$'\n'/ }" >> "$GITHUB_OUTPUT"
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         if: steps.touched.outputs.checks != ''

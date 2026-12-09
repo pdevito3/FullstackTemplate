@@ -331,12 +331,24 @@ describe('check-model-sync', () => {
     assert.equal(changed.stdout.trim(), '.agents/skills/membership-lifecycle/check.sh')
   })
 
-  it('warns and skips a model whose sync commit is not in the repo, as in an app that init.cs made', () => {
+  it('fails a sync commit that is not in the repo, such as a typo or a commit that a squash dropped', () => {
     const repo = makeRepo()
+    repo.setSync('membership-lifecycle', 'deadbeef')
+    repo.commit('docs: name a commit that is not in the repo')
+
+    const result = repo.run('--base', 'HEAD')
+
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, /membership-lifecycle\/SKILL\.md: the sync commit deadbeef is not a commit of this repo/)
+  })
+
+  it('warns and skips a model whose sync commit is not in the repo, in an app that init.cs made', () => {
+    const repo = makeRepo()
+    const runApp = makeApp(repo)
     repo.setSync('membership-lifecycle', 'deadbeef')
     repo.commit('docs: name a template commit')
 
-    const result = repo.run('--base', 'HEAD')
+    const result = runApp('--base', 'HEAD')
 
     assert.equal(result.status, 0, result.stderr)
     assert.match(result.stdout, /^::warning::.*membership-lifecycle.*deadbeef.*set its sync commit to a commit of this repo/m)

@@ -8,7 +8,8 @@
 //   The sync commit must be a commit of the base. The repo merges a branch as one squash commit, so a commit of the
 //   branch is not in main after the merge. A branch that changes covered code changes the model folder, and keeps the
 //   sync commit on the base or moves it to the merge commit after the merge.
-//   When the repo has no sync commit, as in an app that scripts/init.cs made, the script warns and skips the model.
+//   When the repo has no sync commit, the script fails. In an app that scripts/init.cs made, which has
+//   scripts/init-rename.json, it warns and skips the model, because the sync commit is a commit of the template.
 // node scripts/check-model-sync.mjs --changed <ref>
 //   Prints the check.sh of each model whose covered code or skill folder changed between <ref> and HEAD. When <ref> is
 //   not a commit, it prints the check.sh of each model.
@@ -332,6 +333,10 @@ function syncs(from, to, folder, skill) {
 function checkSync(model, coverage, base, problems) {
   const { skill, syncCommit, folder } = coverage
   if (!gitOk('cat-file', '-e', `${syncCommit}^{commit}`)) {
+    if (!rename) {
+      problems.push(`${skill}: the sync commit ${syncCommit} is not a commit of this repo. Name a commit of main as the sync commit.`)
+      return
+    }
     console.log(
       `::warning::The ${model.name} model is not checked: its sync commit ${syncCommit} is not in this repo. ` +
         `Check the model against the code, then set its sync commit to a commit of this repo in ${skill}.`,

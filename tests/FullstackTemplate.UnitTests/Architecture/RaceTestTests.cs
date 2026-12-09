@@ -101,7 +101,6 @@ public partial class RaceTestTests
             .ToList();
     }
 
-    // A Task.WhenAll whose arguments, up to its closing statement, send a MediatR request
     [GeneratedRegex(@"Task\.WhenAll\((?:[^;]*?)\bSendAsync\b", RegexOptions.Singleline)]
     private static partial Regex WhenAllOfSend();
 

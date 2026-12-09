@@ -280,14 +280,14 @@ namespace FullstackTemplate.ArchitectureFixtures.Adapters.Rules
     using Microsoft.AspNetCore.Routing;
     using ModelContextProtocol.Server;
 
-    // Not rule 7: an async endpoint, whose state machine has the catch of the compiler only
+    // Not rule 10: an async endpoint, whose state machine has the catch of the compiler only
     public sealed class CleanAsyncEndpoint : IEndpoint
     {
         public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapPost("/clean-async",
             async (ISender sender) => Results.Ok(await sender.Send(new Core.CleanRunAgainCommand(1))));
     }
 
-    // Not rule 7: an await using, whose catch the compiler adds
+    // Not rule 10: an await using, whose catch the compiler adds
     public sealed class CleanAwaitUsingEndpoint : IEndpoint
     {
         public void Map(IEndpointRouteBuilder versionedGroup) => versionedGroup.MapPost("/clean-await-using",

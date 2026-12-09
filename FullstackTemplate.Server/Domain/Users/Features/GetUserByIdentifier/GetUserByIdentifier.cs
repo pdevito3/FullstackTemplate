@@ -49,7 +49,6 @@ public static class GetUserByIdentifier
             if (user is null)
                 throw new NotFoundException("User was not found.");
 
-            // A delegated agent that reads the record of its user still needs the permission
             caller.RequireSelfOr(user.Id, Permission.ReadUsers());
             return user.ToUserDto(caller);
         }

@@ -104,7 +104,6 @@ public class JobShapeTests
         return false;
     }
 
-    // An ObjectKey holds only the tenant, IDs, and fixed words, so its type proves what a string named Key cannot
     private static bool IsIdOrSmallValue(Type type, string name)
     {
         if (type == typeof(Guid) || type == typeof(int) || type == typeof(long) || type == typeof(bool) || type.IsEnum

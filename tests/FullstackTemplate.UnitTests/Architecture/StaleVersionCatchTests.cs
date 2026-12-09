@@ -16,10 +16,8 @@ using Shouldly;
 /// </summary>
 public class StaleVersionCatchTests
 {
-    /// <summary>The types that may catch a stale version, each with the reason.</summary>
     private static readonly string[] AllowedCatchers =
     [
-        // It runs the command again, and gives the last stale version to the caller
         typeof(RaceRetryBehavior<,>).FullName!,
     ];
 
@@ -56,7 +54,6 @@ public class StaleVersionCatchTests
             .ToArray();
     }
 
-    // A catch of the type, or a filter that tests for it
     private static bool CatchesAStaleVersion(ExceptionHandler handler)
     {
         if (handler.HandlerType == ExceptionHandlerType.Catch)

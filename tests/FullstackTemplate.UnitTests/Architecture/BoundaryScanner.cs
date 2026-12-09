@@ -56,7 +56,6 @@ public sealed partial class BoundaryScanner(
         "ModelContextProtocol",
     ];
 
-    /// <summary>The types whose <c>Require*</c> methods check a permission.</summary>
     private static readonly string[] PermissionCheckTypes = [typeof(Caller).FullName!, typeof(IPermissionGuard).FullName!];
 
     private readonly Assembly _assembly = assembly;
@@ -380,7 +379,6 @@ public sealed partial class BoundaryScanner(
            || name.Equals("identifier", StringComparison.OrdinalIgnoreCase)
            || name.EndsWith("Id", StringComparison.Ordinal);
 
-    // Each type of an adapter, also its nested types, its lambdas, and the state machines of its async methods
     private IEnumerable<TypeDefinition> AdapterTypes()
     {
         var adapterNames = AdapterNames();
@@ -472,11 +470,6 @@ public sealed partial class BoundaryScanner(
         return reflected is not null && typeof(IRunsAgainWhenRaced).IsAssignableFrom(reflected) ? reflected : null;
     }
 
-    /// <summary>
-    /// The full names of the methods of the assembly that check a permission: each method whose body calls a
-    /// <c>Require*</c> method of <see cref="Caller"/> or <see cref="IPermissionGuard"/>, or another such method, to any
-    /// depth.
-    /// </summary>
     private HashSet<string> PermissionChecks()
     {
         var checks = new HashSet<string>(StringComparer.Ordinal);
@@ -491,14 +484,12 @@ public sealed partial class BoundaryScanner(
         return checks;
     }
 
-    // A Require* method of Caller or IPermissionGuard, or a method that calls one
     private static bool CallsAny(Instruction instruction, HashSet<string> checks)
         => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
            && (method.Name.StartsWith("Require", StringComparison.Ordinal)
                    && PermissionCheckTypes.Contains(method.DeclaringType.GetElementType().FullName)
                || checks.Contains(method.GetElementMethod().FullName));
 
-    // A DbSet property of the context, or Set<T>() of any context
     private static bool ReadsADbSet(Instruction instruction)
         => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
            && IsContext(method.DeclaringType)
@@ -517,7 +508,6 @@ public sealed partial class BoundaryScanner(
         => type is { IsClass: true, IsAbstract: false }
            && type.Interfaces.Any(i => i.InterfaceType.GetElementType().FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal));
 
-    /// <summary>The instructions of a method. The body of an async method is the <c>MoveNext</c> of its state machine.</summary>
     private static Mono.Collections.Generic.Collection<Instruction> BodyOf(MethodDefinition method)
     {
         var machine = method.CustomAttributes
@@ -527,7 +517,6 @@ public sealed partial class BoundaryScanner(
         return body.HasBody ? body.Body.Instructions : [];
     }
 
-    // The type that an instruction builds: a new object, a struct in place, or a copy of a record
     private static TypeReference? CreatedType(Instruction instruction) => instruction switch
     {
         { OpCode.Code: Code.Newobj, Operand: MethodReference constructor } => constructor.DeclaringType,
@@ -538,7 +527,6 @@ public sealed partial class BoundaryScanner(
 
     private IEnumerable<TypeDefinition> RequestHandlers() => AllTypes().Where(IsRequestHandler);
 
-    // The request types of the IRequestHandler interfaces of a handler
     private static IEnumerable<TypeReference> HandledRequests(TypeDefinition handler)
         => handler.Interfaces
             .Select(i => i.InterfaceType)
@@ -546,7 +534,6 @@ public sealed partial class BoundaryScanner(
             .Where(i => i.ElementType.FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal))
             .Select(i => i.GenericArguments[0]);
 
-    // The call sites in the methods of a type and of its nested types, such as its lambdas and its state machines
     private static int CallSites(TypeDefinition type, Func<Instruction, bool> matches)
         => type.Methods.Where(m => m.HasBody).Sum(m => m.Body.Instructions.Count(matches))
            + type.NestedTypes.Sum(nested => CallSites(nested, matches));

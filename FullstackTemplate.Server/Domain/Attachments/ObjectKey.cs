@@ -6,8 +6,7 @@ using System.Text.Json.Serialization;
 /// <summary>
 /// The key of one object in storage: <see cref="StoredFile.TenantPrefix"/> of its tenant, then segments of lower-case
 /// ASCII letters, digits, <c>_</c>, and <c>-</c>, as in <c>tenants/ten_1/workshops/wks_2/attachments/wat_3</c>. Entity
-/// IDs and fixed words fit, and an email, a file name, or a name that a user typed does not. Thus a job payload can
-/// carry the key, and an operator can read it.
+/// IDs and fixed words fit, and an email, a file name, or a name that a user typed does not.
 /// </summary>
 [JsonConverter(typeof(ObjectKeyJsonConverter))]
 public sealed record ObjectKey
@@ -38,7 +37,6 @@ public sealed record ObjectKey
     private static bool IsSegment(string segment)
         => segment.Length > 0 && segment.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '_' or '-');
 
-    /// <summary>Writes the key as its text, so that a job payload stays a string.</summary>
     internal sealed class ObjectKeyJsonConverter : JsonConverter<ObjectKey>
     {
         public override ObjectKey Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)

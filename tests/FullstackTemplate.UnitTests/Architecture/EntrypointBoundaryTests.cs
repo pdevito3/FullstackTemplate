@@ -28,7 +28,6 @@ public class EntrypointBoundaryTests
     /// </summary>
     private static readonly string[] ServerAllowedTransportTypes = [];
 
-    /// <summary>The handlers that load before their permission check, each with the reason.</summary>
     private static readonly Lazy<BoundaryScanner> Server = new(() => new BoundaryScanner(
         typeof(FullstackTemplate.Server.Resources.PagedList).Assembly,
         "FullstackTemplate.Server",

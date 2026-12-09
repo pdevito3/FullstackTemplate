@@ -1,8 +1,0 @@
-# The wire name of each released job, one on each line. BackWave stores the name with each job, so a released name
-# does not change. See ReleasedJobNamesTests.
-delete-object
-delete-tenant-objects
-sweep-objects
-# example:start
-send-welcome-email
-# example:end

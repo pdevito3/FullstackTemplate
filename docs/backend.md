@@ -292,6 +292,16 @@ To use Labcoat without the stack, run `dotnet labcoat` from the repository root.
 
 Local runs reuse one Postgres container and create a new database for each run. If the `CI` variable is set, each run gets a new container.
 
+### Freeze the released contracts
+
+The contract freeze makes tests fail on a change that breaks a released contract: a removed job wire name (see [background-jobs.md](backend/background-jobs.md)), and a lost, retyped, or new required MCP tool argument (see [MCP versions](backend/endpoints.md#mcp-versions)). The freeze is off in the template, because the template can break its contracts. Turn it on before the first production release of the app:
+
+1. Set `FreezeContracts` to `true` in `Directory.Build.props`.
+2. Run `dotnet run scripts/freeze-contracts.cs`. It runs the tests of the `ContractFreeze` category, and each test writes its baseline file from the code.
+3. Commit the baseline files with the property.
+
+When the freeze is off, the freeze tests skip and say how to turn it on. When it is on, a missing baseline file fails, so a deleted file cannot turn the freeze off. A new job or a new tool adds itself to its baseline, so commit the file with the change. To accept a breaking change, run the script again and commit the new baseline. To add a freeze test, put `[FrozenContract]` on it and read and write its baseline with `ContractFreeze` in `tests/FullstackTemplate.SharedTestHelpers`.
+
 ### Race tests
 
 A race test puts two requests in one fixed order. Write a race test for each of these:

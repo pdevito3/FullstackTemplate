@@ -12,7 +12,13 @@
         <PackageReference Include="Bogus" />
         <PackageReference Include="NSubstitute" />
         <PackageReference Include="Testcontainers.PostgreSql" />
+        <PackageReference Include="TUnit.Core" />
     </ItemGroup>
+
+    <!-- ContractFreeze reads the FreezeContracts property of Directory.Build.props -->
+    <PropertyGroup Condition="'$(FreezeContracts)' == 'true'">
+        <DefineConstants>$(DefineConstants);FREEZE_CONTRACTS</DefineConstants>
+    </PropertyGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\..\FullstackTemplate.Server\FullstackTemplate.Server.csproj" />

@@ -3,25 +3,34 @@ namespace FullstackTemplate.FunctionalTests.FunctionalTests.Mcp;
 using System.Reflection;
 using System.Text.Json;
 using FullstackTemplate.Server.Resources.Entrypoints;
+using FullstackTemplate.SharedTestHelpers.Utilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using ModelContextProtocol.Server;
 using Shouldly;
 
 /// <summary>
-/// An MCP client keeps the tool names and the arguments that it read. The snapshot file lists the released tools: a
+/// An MCP client keeps the tool names and the arguments that it read. The baseline file lists the released tools: a
 /// lost tool, a lost or retyped parameter, or a new required parameter fails. The test writes a change that a released
 /// client can take, such as a new tool or a new optional parameter, into the file, so commit the file with the tool.
+/// The test runs only when the contract freeze is on.
 /// </summary>
 public class ReleasedMcpToolTests
 {
     private const string McpToolsFile = "tests/FullstackTemplate.FunctionalTests/FunctionalTests/Mcp/released-mcp-tools.txt";
 
+    private static readonly string[] Header =
+    [
+        "The name and the parameters of each released MCP tool of the Server, one tool on each line:",
+        "name required:type optional?:type",
+        "A released tool keeps its name and its parameters, and gets no new required parameter. See ReleasedMcpToolTests.",
+    ];
+
     [Test]
+    [FrozenContract]
     public void no_released_mcp_tool_loses_a_name_or_a_parameter_or_gains_a_required_parameter()
     {
         // Arrange
-        var released = SnapshotLines(McpToolsFile).Select(ToolSignature.Parse).ToDictionary(t => t.Name, StringComparer.Ordinal);
         // The tools of the running Server, so that a parameter that DI fills is not an argument. BackWave owns the
         // contract of its own tools, so the test reads only the tools of the Server.
         // Reflection, a test: it reads the method of the tool. The SDK puts the method first in its metadata.
@@ -29,6 +38,9 @@ public class ReleasedMcpToolTests
             .Where(tool => tool.Metadata.OfType<MethodInfo>().FirstOrDefault()?.DeclaringType?.Assembly == typeof(EntrypointRegistration).Assembly)
             .Select(tool => ToolSignature.Of(tool.ProtocolTool.Name, tool.ProtocolTool.InputSchema))
             .ToDictionary(t => t.Name, StringComparer.Ordinal);
+        if (ContractFreeze.WritesBaselines)
+            ContractFreeze.WriteBaseline(McpToolsFile, Header, current.Values.Select(t => t.ToString()).Order(StringComparer.Ordinal));
+        var released = ContractFreeze.ReadBaseline(McpToolsFile).Select(ToolSignature.Parse).ToDictionary(t => t.Name, StringComparer.Ordinal);
 
         // Act
         var gaps = released.Keys.Union(current.Keys)
@@ -67,7 +79,7 @@ public class ReleasedMcpToolTests
     // A new tool goes at the end of the file. A tool that changed in a way that a client can take gets its new line.
     private static void WriteAdditions(Dictionary<string, ToolSignature> released, Dictionary<string, ToolSignature> current)
     {
-        var path = Path.Combine(RepositoryRoot(), McpToolsFile);
+        var path = ContractFreeze.PathOf(McpToolsFile);
         var lines = File.ReadAllLines(path).ToList();
         var changed = false;
         foreach (var tool in current.Values.OrderBy(t => t.Name, StringComparer.Ordinal))
@@ -87,20 +99,6 @@ public class ReleasedMcpToolTests
 
         if (changed)
             File.WriteAllLines(path, lines);
-    }
-
-    private static IEnumerable<string> SnapshotLines(string file)
-        => File.ReadAllLines(Path.Combine(RepositoryRoot(), file))
-            .Select(line => line.Trim())
-            .Where(line => line.Length > 0 && !line.StartsWith('#'));
-
-    private static string RepositoryRoot()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory.GetFiles("*.slnx").Length == 0)
-            directory = directory.Parent ?? throw new InvalidOperationException("The test found no .slnx file above its folder.");
-
-        return directory.FullName;
     }
 
     private sealed record Parameter(string Type, bool Required);

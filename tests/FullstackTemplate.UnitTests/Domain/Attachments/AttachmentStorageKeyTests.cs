@@ -13,10 +13,8 @@ using Shouldly;
 
 public class AttachmentStorageKeyTests
 {
-    // A name that a key must not hold: a dot pair that walks up a path, a space, and text that a person chose
     private const string HostileFileName = "..evil name.png";
 
-    // Each attachment entity, made from an upload with HostileFileName. A new IAttachment adds its entry here.
     private static readonly (Type Type, Func<string, IAttachment> Create)[] CreateEachAttachment =
     [
         // example:start

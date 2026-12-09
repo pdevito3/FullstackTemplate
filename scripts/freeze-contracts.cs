@@ -16,8 +16,6 @@ if (args.Length > 0)
     return 1;
 }
 
-// A CI run that writes the baselines from the code cannot fail, so it would turn the freeze off. A developer shell that
-// sets CI looks the same as a CI pipeline, so the script refuses both.
 if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI")))
 {
     Console.Error.WriteLine("""

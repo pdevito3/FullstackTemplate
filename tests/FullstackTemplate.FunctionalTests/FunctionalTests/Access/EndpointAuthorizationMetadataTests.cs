@@ -7,7 +7,6 @@ using Shouldly;
 
 public class EndpointAuthorizationMetadataTests
 {
-    // The Server has no fallback policy, so a route with no authorization metadata is open to each caller
     private static readonly Dictionary<string, string> RoutesWithNoAccessMetadata = new()
     {
         ["/health"] = "The readiness probe of the host. It shows no tenant data.",

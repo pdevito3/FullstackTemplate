@@ -8,12 +8,10 @@ using FullstackTemplate.Server.Resources.Entrypoints.Http;
 using Shouldly;
 using static OpenApiDocumentTests;
 
-// Each test checks that the document declares a status or a shape that a handler can give
 public class OpenApiOperationContractTests
 {
     private static readonly string[] ChangesOfARecord = ["put", "patch", "delete"];
 
-    // The detail DTOs with no allowedActions, each with the reason
     private static readonly (string Dto, string Reason)[] DetailsWithNoActions =
     [
         // example:start
@@ -100,8 +98,7 @@ public class OpenApiOperationContractTests
     {
         // Arrange
         var root = await LoadDocumentAsync();
-        // Reflection, a test: it reads the feature of each command that RaceRetryBehavior runs again. The operation of
-        // the feature has its name.
+        // Reflection, a test: it reads the feature of each command that RaceRetryBehavior runs again
         var racedFeatures = typeof(IRunsAgainWhenRaced).Assembly.GetTypes()
             .Where(type => type.IsAssignableTo(typeof(IRunsAgainWhenRaced)) && type.DeclaringType is not null)
             .Select(type => type.DeclaringType!.Name)
@@ -285,8 +282,6 @@ public class OpenApiOperationContractTests
         gaps.ShouldBeEmpty();
     }
 
-    // Each entrypoint is optional, so a raced command with only a gRPC or an MCP entrypoint has no operation. Its HTTP
-    // endpoint is the class [Feature]Endpoint (docs/backend/endpoints.md).
     private static List<string> UnmatchedRacedFeatures(IEnumerable<string> racedFeatures, HashSet<string> endpoints,
         IEnumerable<string> operationIds)
         => racedFeatures.Where(feature => endpoints.Contains($"{feature}Endpoint"))

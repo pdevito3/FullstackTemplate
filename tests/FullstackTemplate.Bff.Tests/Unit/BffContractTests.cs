@@ -9,7 +9,7 @@ using Shouldly;
 
 public partial class BffContractTests
 {
-    // The BFF is home rolled (docs/specs/home-rolled-bff.md). Duende.AccessTokenManagement.OpenIdConnect is free to use.
+    // Duende.AccessTokenManagement.OpenIdConnect is free to use.
     private static readonly string[] CommercialDuendePackages = ["Duende.BFF", "Duende.AspNetCore.Authentication.JwtBearer"];
 
     [Test]
@@ -60,7 +60,6 @@ public partial class BffContractTests
 
     private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 
-    // Reads a constant such as `const uploadTimeoutMs = 10 * 60_000`
     private static double SpaConstant(string source, string name)
     {
         var match = SpaConstantPattern().Matches(source).SingleOrDefault(m => m.Groups["name"].Value == name)

@@ -15,7 +15,6 @@
         <PackageReference Include="TUnit.Core" />
     </ItemGroup>
 
-    <!-- ContractFreeze reads the FreezeContracts property of Directory.Build.props -->
     <PropertyGroup Condition="'$(FreezeContracts)' == 'true'">
         <DefineConstants>$(DefineConstants);FREEZE_CONTRACTS</DefineConstants>
     </PropertyGroup>

@@ -172,9 +172,8 @@ public class EndpointAccessSweepTests : TestBase
         {
             var entrypoint = McpEntrypoint.From(tool);
             var access = tool.Metadata.OfType<ToolAccessAttribute>().Single();
-            // Each tool gets a tenant of its own, because the test gives its member a permission
             var scenario = await SweepScenario.AddAsync();
-            var (signInWithAccess, signInWithNoAccess) = CallersOf(access, scenario.Own);
+            var (grantAccessAndSignIn, signInWithNoAccess) = CallersOf(access, scenario.Own);
             var accessName = access.PermissionName ?? access.Kind.ToString();
             var fix = "Give [ToolAccess] of the tool the permission that its handler checks, so that tools/list and the "
                 + "call agree with the handler.";
@@ -187,7 +186,7 @@ public class EndpointAccessSweepTests : TestBase
                     gaps.Add($"{tool.ProtocolTool.Name}: a caller with no {accessName} sees it in tools/list. {fix}");
             }
 
-            await signInWithAccess();
+            await grantAccessAndSignIn();
             await using (var client = await CreateMcpClientAsync())
             {
                 if (!(await client.ListToolsAsync()).Any(listed => listed.Name == tool.ProtocolTool.Name))
@@ -206,10 +205,7 @@ public class EndpointAccessSweepTests : TestBase
         gaps.ShouldBeEmpty();
     }
 
-    // A caller with only the access of the tool, and a caller with no such access. Each member of a tenant can read, so a
-    // read tool has no caller with no access. The member of the tenant has no permission until the first sign-in gives
-    // it the one permission of the tool.
-    private (Func<Task> WithAccess, Action? WithNoAccess) CallersOf(ToolAccessAttribute access, TenantRecords tenant)
+    private (Func<Task> GrantAccessAndSignIn, Action? SignInWithNoAccess) CallersOf(ToolAccessAttribute access, TenantRecords tenant)
     {
         void SignInAsMember() => FactoryClient.SignInAsAppUser(tenant.Member.Identifier);
 

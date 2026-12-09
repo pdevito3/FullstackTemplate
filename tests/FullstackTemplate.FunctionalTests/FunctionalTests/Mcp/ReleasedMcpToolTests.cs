@@ -31,8 +31,7 @@ public class ReleasedMcpToolTests
     public void no_released_mcp_tool_loses_a_name_or_a_parameter_or_gains_a_required_parameter()
     {
         // Arrange
-        // The tools of the running Server, so that a parameter that DI fills is not an argument. BackWave owns the
-        // contract of its own tools, so the test reads only the tools of the Server.
+        // The tools of the running Server, so that a parameter that DI fills is not an argument.
         // Reflection, a test: it reads the method of the tool. The SDK puts the method first in its metadata.
         var current = (TestingWebApplicationFactory.Instance.Services.GetRequiredService<IOptions<McpServerOptions>>().Value.ToolCollection ?? [])
             .Where(tool => tool.Metadata.OfType<MethodInfo>().FirstOrDefault()?.DeclaringType?.Assembly == typeof(EntrypointRegistration).Assembly)
@@ -47,7 +46,7 @@ public class ReleasedMcpToolTests
             .Order(StringComparer.Ordinal)
             .SelectMany(name => Breaks(released.GetValueOrDefault(name), current.GetValueOrDefault(name)))
             .ToList();
-        var added = gaps.Count == 0 ? Additions(released, current) : [];
+        var added = gaps.Count == 0 ? CompatibleChanges(released, current) : [];
         if (ContractFreeze.WritesAdditions && added.Count > 0)
             WriteAdditions(added);
 
@@ -78,14 +77,12 @@ public class ReleasedMcpToolTests
             .Select(gap => $"{current.Name}: {gap} {NewName}");
     }
 
-    // A new tool, or a tool that changed in a way that a client can take
-    private static List<ToolSignature> Additions(Dictionary<string, ToolSignature> released, Dictionary<string, ToolSignature> current)
+    private static List<ToolSignature> CompatibleChanges(Dictionary<string, ToolSignature> released, Dictionary<string, ToolSignature> current)
         => current.Values
             .Where(tool => !released.TryGetValue(tool.Name, out var was) || was.ToString() != tool.ToString())
             .OrderBy(t => t.Name, StringComparer.Ordinal)
             .ToList();
 
-    // A new tool goes at the end of the file. A tool that changed gets its new line in place of the old line.
     private static void WriteAdditions(List<ToolSignature> added)
     {
         var path = ContractFreeze.PathOf(McpToolsFile);

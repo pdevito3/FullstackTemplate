@@ -25,14 +25,19 @@ public static class ContractFreeze
     public static bool IsOn => false;
 #endif
 
-    public static bool WritesBaselines => Environment.GetEnvironmentVariable(WriteVariable) == "1";
+    /// <summary>
+    /// True when the write command runs. CI never writes a baseline, because a run that writes the baseline from the
+    /// code cannot fail.
+    /// </summary>
+    public static bool WritesBaselines => Environment.GetEnvironmentVariable(WriteVariable) == "1"
+        && Environment.GetEnvironmentVariable("CI") is null;
 
     /// <summary>The full path of a baseline file, from its path under the repository root.</summary>
     public static string PathOf(string file) => Path.Combine(RepositoryRoot(), file);
 
     /// <summary>
-    /// The lines of a baseline file, with no comment and no empty line. A missing file fails, so that a deleted file
-    /// cannot turn the freeze off.
+    /// The lines of a baseline file, with no comment and no empty line. A missing or empty file fails, so that a deleted
+    /// or emptied file cannot turn the freeze off.
     /// </summary>
     public static IReadOnlyList<string> ReadBaseline(string file)
     {
@@ -44,10 +49,17 @@ public static class ContractFreeze
                 + "Directory.Build.props.");
         }
 
-        return File.ReadAllLines(path)
+        var lines = File.ReadAllLines(path)
             .Select(line => line.Trim())
             .Where(line => line.Length > 0 && !line.StartsWith('#'))
             .ToList();
+        if (lines.Count == 0)
+        {
+            throw new InvalidOperationException($"The contract freeze is on, and the baseline {file} has no entry. Run "
+                + "`dotnet run scripts/freeze-contracts.cs` to write it.");
+        }
+
+        return lines;
     }
 
     /// <summary>Writes a baseline file from the contract of the code: the header as comments, then one line for each item.</summary>

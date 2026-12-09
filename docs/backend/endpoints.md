@@ -198,4 +198,4 @@ MCP has no version segment. The contract of a tool is its name and its input sch
 - You can add an optional parameter, or change a description. A caller that does not know the change still works.
 - A breaking change gets a new tool name, for example `add_tenant_v2`: a removed or renamed parameter, a new required parameter, a changed type, or a changed meaning. Add the new tool as a new static class.
 - Keep the old tool, and mark it deprecated in its description, for example: "Deprecated: use add_tenant_v2. Adds a tenant ...". Remove it when no caller uses it.
-- The [contract freeze](../backend.md#freeze-the-released-contracts) fails on a lost tool, a lost or retyped parameter, or a new required parameter.
+- When the [contract freeze](../backend.md#freeze-the-released-contracts) is on, a test fails on a lost tool, a lost or retyped parameter, or a new required parameter.

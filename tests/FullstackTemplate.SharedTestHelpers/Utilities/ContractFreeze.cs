@@ -29,8 +29,15 @@ public static class ContractFreeze
     /// True when the write command runs. CI never writes a baseline, because a run that writes the baseline from the
     /// code cannot fail.
     /// </summary>
-    public static bool WritesBaselines => Environment.GetEnvironmentVariable(WriteVariable) == "1"
-        && Environment.GetEnvironmentVariable("CI") is null;
+    public static bool WritesBaselines => Environment.GetEnvironmentVariable(WriteVariable) == "1" && !InCi;
+
+    /// <summary>
+    /// True when a freeze test writes the addition that it finds into its baseline. CI writes no file, because a second
+    /// run in the same checkout would then pass with nothing committed.
+    /// </summary>
+    public static bool WritesAdditions => !InCi;
+
+    private static bool InCi => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("CI"));
 
     /// <summary>The full path of a baseline file, from its path under the repository root.</summary>
     public static string PathOf(string file) => Path.Combine(RepositoryRoot(), file);
@@ -61,6 +68,15 @@ public static class ContractFreeze
 
         return lines;
     }
+
+    /// <summary>
+    /// The failure for a line that the baseline does not have yet. It says that the test wrote the line, or in CI, which
+    /// line to put in the file.
+    /// </summary>
+    public static string AdditionFailure(string file, string name, string line) => WritesAdditions
+        ? $"""{name}: the test wrote the line "{line}" into {file}. Commit the file with the change."""
+        : $"""{name}: {file} has no line "{line}". Put the line in the file, in place of the line of {name} if it has """
+            + "one, and commit the file with the change.";
 
     /// <summary>Writes a baseline file from the contract of the code: the header as comments, then one line for each item.</summary>
     public static void WriteBaseline(string file, IEnumerable<string> header, IEnumerable<string> lines)

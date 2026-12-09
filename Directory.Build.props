@@ -15,6 +15,10 @@
     <!-- CS8524 asks for a discard arm in a switch over an enum that names each member. A discard hides a member that a
          switch forgets, so CS8509 can no longer fail the build when a new member is added. -->
     <NoWarn>$(NoWarn);CS8524</NoWarn>
+    <!-- The contract freeze. When true, tests fail on a change that breaks a released contract: a job wire name or an
+         MCP tool argument. To turn it on, set it to true and run `dotnet run scripts/freeze-contracts.cs` to write the
+         baselines. See docs/backend.md#freeze-the-released-contracts. -->
+    <FreezeContracts>false</FreezeContracts>
   </PropertyGroup>
 
   <!-- Each C# project gets the analyzers of FullstackTemplate.SourceGenerators, so that the build refuses a string that

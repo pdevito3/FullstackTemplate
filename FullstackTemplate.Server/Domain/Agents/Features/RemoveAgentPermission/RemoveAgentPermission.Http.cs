@@ -15,7 +15,8 @@ public sealed class RemoveAgentPermissionEndpoint : IEndpoint
         .RequireAuthorization()
         .ProducesProblem(StatusCodes.Status403Forbidden)
         .ProducesProblem(StatusCodes.Status404NotFound)
-        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity);
+        .ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)
+        .ProducesValidationProblem(StatusCodes.Status409Conflict);
 
     /// <summary>
     /// Removes a permission from the grant of an Agent. The caller needs the manage_agents permission.

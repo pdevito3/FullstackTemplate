@@ -42,6 +42,7 @@ Read the rule doc of each area in `docs/backend/` before you change it.
 The script writes a tenant-owned root with add, get, list, update, and delete. It adds:
 
 - The entity, the domain events, the models, the DTOs, the mapper, and the EF configuration.
+- The action table `<Entity>Action` with `Update` and `Delete`. The DTO lists the actions of the caller in `allowedActions`, and the update and the delete call `GuardCaller` with the same table.
 - The five features and their entrypoints. There is no MCP delete tool, because a tool returns the DTO.
 - The permission `manage_<plural>`, and a migration that gives it to each admin.
 - The entity graph blueprint, the rules of the fakes, and the unit, integration, and functional tests.

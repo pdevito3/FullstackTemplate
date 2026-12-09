@@ -34,7 +34,7 @@
     <PackageReference Include="Yarp.ReverseProxy" />
   </ItemGroup>
 
-  <!-- BannedSymbols.txt bans the HTTP JSON helpers that serialize by reflection -->
+  <!-- BannedSymbols.txt bans the HTTP JSON helpers that serialize by reflection, and CORS, because the SPA and the BFF share one origin -->
   <ItemGroup>
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>

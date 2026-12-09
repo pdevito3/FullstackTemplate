@@ -54,3 +54,10 @@ M:Microsoft.AspNetCore.Http.HttpRequestJsonExtensions.ReadFromJsonAsync(Microsof
 M:Microsoft.AspNetCore.Http.Results.Json(System.Object,System.Text.Json.JsonSerializerOptions,System.String,System.Nullable{System.Int32});Call the overload that takes a JsonTypeInfo from a [JsonSerializable] context, for example ManagementProblemJson.Relaxed.HttpValidationProblemDetails. See docs/backend/source-generators.md.
 M:Microsoft.AspNetCore.Http.Results.Json``1(``0,System.Text.Json.JsonSerializerOptions,System.String,System.Nullable{System.Int32});Call the overload that takes a JsonTypeInfo from a [JsonSerializable] context, for example ManagementProblemJson.Relaxed.HttpValidationProblemDetails. See docs/backend/source-generators.md.
 M:Microsoft.AspNetCore.Http.TypedResults.Json``1(``0,System.Text.Json.JsonSerializerOptions,System.String,System.Nullable{System.Int32});Call the overload that takes a JsonTypeInfo from a [JsonSerializable] context, for example ManagementProblemJson.Relaxed.HttpValidationProblemDetails. See docs/backend/source-generators.md.
+
+// The SPA and the BFF share one origin, so the BFF serves no cross-origin call. A CORS policy would let another origin
+// send the session cookie. Serve the SPA from the BFF origin, or proxy it through the Vite dev server.
+T:Microsoft.Extensions.DependencyInjection.CorsServiceCollectionExtensions;The BFF allows no cross-origin call. Serve the SPA from the BFF origin, or through the Vite proxy in development.
+T:Microsoft.AspNetCore.Builder.CorsMiddlewareExtensions;The BFF allows no cross-origin call. Serve the SPA from the BFF origin, or through the Vite proxy in development.
+T:Microsoft.AspNetCore.Builder.CorsEndpointConventionBuilderExtensions;The BFF allows no cross-origin call. Serve the SPA from the BFF origin, or through the Vite proxy in development.
+T:Microsoft.AspNetCore.Cors.EnableCorsAttribute;The BFF allows no cross-origin call. Serve the SPA from the BFF origin, or through the Vite proxy in development.

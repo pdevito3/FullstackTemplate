@@ -22,6 +22,8 @@ export type AddAgentPermissionStatus403 = ProblemDetails;
 
 export type AddAgentPermissionStatus404 = ProblemDetails;
 
+export type AddAgentPermissionStatus409 = ValidationProblemDetails;
+
 export type AddAgentPermissionStatus422 = ValidationProblemDetails;
 
 export type AddAgentPermissionBody = AgentPermissionDto;
@@ -39,6 +41,7 @@ export type AddAgentPermissionResponses = {
     "401": AddAgentPermissionStatus401;
     "403": AddAgentPermissionStatus403;
     "404": AddAgentPermissionStatus404;
+    "409": AddAgentPermissionStatus409;
     "422": AddAgentPermissionStatus422;
 };
 

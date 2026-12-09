@@ -117,4 +117,36 @@ public class FileTypeTests
         // Assert
         result.ShouldBe(names);
     }
+
+    [Test]
+    public void each_type_has_a_signature_and_no_signature_is_empty()
+    {
+        // Act
+        var types = FileType.All
+            .Where(type => type.Signatures.Count == 0 || type.Signatures.Any(signature => signature.All(b => b is null)))
+            .Select(type => $"{type.Name}: a signature with no fixed byte starts each file. Give the type the fixed first "
+                + "bytes of each of its files, or do not add the type.")
+            .ToList();
+
+        // Assert
+        types.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void no_signature_is_a_prefix_of_another_signature()
+    {
+        // Arrange
+        var signatures = FileType.All.SelectMany(type => type.Signatures.Select(signature => (Type: type, Bytes: signature))).ToList();
+
+        // Act
+        var overlaps = signatures
+            .SelectMany(a => signatures.Where(b => !ReferenceEquals(a.Bytes, b.Bytes) && a.Bytes.Length <= b.Bytes.Length
+                && a.Bytes.Select((value, i) => value is null || b.Bytes[i] is null || value == b.Bytes[i]).All(match => match))
+                .Select(b => $"A signature of {a.Type.Name} can start each file of a signature of {b.Type.Name}, so the "
+                    + "first bytes do not name one type. Make the signatures longer until they differ."))
+            .ToList();
+
+        // Assert
+        overlaps.ShouldBeEmpty();
+    }
 }

@@ -42,8 +42,7 @@ const wrappers = new Map([
 
 const programName = (word) => word?.split('/').at(-1)
 
-// The words of a segment from its command on, after the variable assignments and the wrappers. A quoted word keeps its
-// spaces and loses its quotes.
+// The words of a segment from its command on, after the variable assignments and the wrappers.
 function commandWords(segment) {
   const words = [...segment.matchAll(/(?:"[^"]*"|\S)+/g)].map(([word]) => word.replaceAll('"', ''))
   let i = 0
@@ -92,7 +91,7 @@ function isIsolated(args) {
   return value.toLowerCase() !== 'false'
 }
 
-// The directory that `cd <dir>` or `pushd <dir>` moves to. `cd -` and a directory with a variable keep the current one.
+// The directory that `cd <dir>` or `pushd <dir>` moves to. A directory with a variable keeps the current one.
 function changedDirectory(words, cwd) {
   if (words[0] !== 'cd' && words[0] !== 'pushd') return cwd
   const target = words.slice(1).find((word) => word === '-' || !word.startsWith('-'))
@@ -104,7 +103,7 @@ function changedDirectory(words, cwd) {
 }
 
 // The folder of the --apphost path, or the nearest folder above it that exists, so that the worktree check reads the
-// checkout of the AppHost and not only the current directory. With no --apphost, the current directory.
+// checkout of the AppHost and not only the current directory.
 function appHostDirectory(args, cwd) {
   const at = args.findIndex((arg) => arg === '--apphost' || arg.startsWith('--apphost='))
   if (at < 0) return cwd

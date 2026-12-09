@@ -274,9 +274,8 @@ function changedCode(from, to, file) {
   })
 }
 
-// Returns a function that gives, for a line of C#, the head of each block that holds it, with no comments or strings,
-// and the start of its statement. git diff --function-context gives neither the type around a method nor the lambda
-// around a line, so the script finds the braces itself.
+// git diff --function-context gives neither the type around a method nor the lambda around a line, so the script finds
+// the braces itself.
 function enclosingCode(text) {
   // Blank out comments, strings, and chars, so that their braces do not count. Each offset stays the same.
   const code = text.replace(

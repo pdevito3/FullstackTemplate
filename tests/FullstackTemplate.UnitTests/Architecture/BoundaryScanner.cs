@@ -1,11 +1,14 @@
 namespace FullstackTemplate.UnitTests.Architecture;
 
 using System.CodeDom.Compiler;
+using System.ComponentModel;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using FullstackTemplate.Server.Resources;
 using FullstackTemplate.Server.Resources.Entrypoints.Http;
 using global::Grpc.Core;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing.Patterns;
 using ModelContextProtocol.Server;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -59,6 +62,14 @@ public sealed partial class BoundaryScanner(
     private readonly HashSet<string> _allowedTransportTypes = (allowedTransportTypes ?? []).ToHashSet(StringComparer.Ordinal);
     // Cecil reads the method bodies on demand, so the module stays open. It reads from memory, so no file stays open.
     private readonly ModuleDefinition _module = ModuleDefinition.ReadModule(new MemoryStream(File.ReadAllBytes(assembly.Location)));
+
+    private readonly Lazy<ModuleDefinition> _moduleWithPdb = new(() => ModuleDefinition.ReadModule(
+        new MemoryStream(File.ReadAllBytes(assembly.Location)),
+        new ReaderParameters
+        {
+            ReadSymbols = true,
+            SymbolStream = new MemoryStream(File.ReadAllBytes(Path.ChangeExtension(assembly.Location, ".pdb"))),
+        }));
 
     /// <summary>The database. Only a handler or a service can use it, so an adapter must send a MediatR request.</summary>
     public string[] DatabaseNamespaces =>
@@ -117,6 +128,81 @@ public sealed partial class BoundaryScanner(
             prefixes,
             []);
 
+    /// <summary>
+    /// Rule 5: the HTTP endpoints out of place or out of shape. An endpoint is a public sealed <c>[Feature]Endpoint</c>
+    /// in <c>Features/[Feature]/[Feature].Http.cs</c>, next to the static class <c>[Feature]</c> in
+    /// <c>[Feature].cs</c> of the same namespace. Its <c>Handle</c> returns a <c>Task</c> of a typed result, so that
+    /// OpenAPI reads each status from the type. The file of a type comes from the sequence points of the PDB.
+    /// </summary>
+    public string[] EndpointFaults()
+    {
+        var found = new List<string>();
+        foreach (var (definition, type) in TopLevelAdapters().Where(a => typeof(IEndpoint).IsAssignableFrom(a.Type)))
+        {
+            found.AddRange(AdapterPlaceProblems(definition, type, "Endpoint", ".Http.cs"));
+            if (!type.IsSealed)
+                found.Add($"{type.FullName}: make the endpoint sealed");
+            foreach (var handle in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+                         .Where(m => m.Name == "Handle"))
+            {
+                var result = handle.ReturnType.IsGenericType && handle.ReturnType.GetGenericTypeDefinition() == typeof(Task<>)
+                    ? handle.ReturnType.GetGenericArguments()[0]
+                    : null;
+                if (result is null || result == typeof(IResult) || !typeof(IResult).IsAssignableFrom(result))
+                    found.Add($"{type.FullName}: make Handle return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>");
+            }
+        }
+        return found.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>
+    /// Rule 6: the MCP tool types out of place or out of shape. A tool type is a public static <c>[Feature]Tool</c> in
+    /// <c>Features/[Feature]/[Feature].Mcp.cs</c>, next to <c>[Feature].cs</c>. Each tool gives structured content, has a
+    /// description, describes each parameter that the client fills, and returns one object, not a list, so that the
+    /// output schema is an object.
+    /// </summary>
+    public string[] ToolFaults()
+    {
+        var found = new List<string>();
+        foreach (var (definition, type) in TopLevelAdapters().Where(a => a.Type.IsDefined(typeof(McpServerToolTypeAttribute))))
+        {
+            found.AddRange(AdapterPlaceProblems(definition, type, "Tool", ".Mcp.cs"));
+            if (!type.IsAbstract || !type.IsSealed)
+                found.Add($"{type.FullName}: make the tool type a static class");
+            foreach (var tool in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly)
+                         .Where(m => m.IsDefined(typeof(McpServerToolAttribute))))
+            {
+                var name = $"{type.FullName}.{tool.Name}";
+                if (!tool.GetCustomAttribute<McpServerToolAttribute>()!.UseStructuredContent)
+                    found.Add($"{name}: set UseStructuredContent = true on [McpServerTool]");
+                if (!tool.IsDefined(typeof(DescriptionAttribute)))
+                    found.Add($"{name}: add [Description] to the tool");
+                foreach (var parameter in tool.GetParameters().Where(p => !IsBoundBySdk(p.ParameterType) && !p.IsDefined(typeof(DescriptionAttribute))))
+                    found.Add($"{name}: add [Description] to the parameter {parameter.Name}");
+                if (IsList(ResultOf(tool.ReturnType)))
+                    found.Add($"{name}: return one object, such as McpPage<TDto>, not a list");
+            }
+        }
+        return found.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>
+    /// Rule 7: the route parameters of an ID that have a constraint, such as <c>{id:int}</c>. A constraint turns a bad
+    /// ID into a 404 of the router, not the 404 of the handler with its problem details. The rule reads each route
+    /// template that an endpoint loads as a string.
+    /// </summary>
+    public string[] RouteIdsWithAConstraint()
+        => AllTypes()
+            .Where(t => AdapterNames().Contains(Outermost(t).FullName))
+            .SelectMany(t => t.Methods.Where(m => m.HasBody).SelectMany(m => m.Body.Instructions))
+            .Select(i => i.Operand as string)
+            .OfType<string>()
+            .Where(text => text.StartsWith('/'))
+            .Distinct(StringComparer.Ordinal)
+            .Where(route => RoutePatternFactory.Parse(route).Parameters.Any(p => IsIdName(p.Name) && p.ParameterPolicies.Count > 0))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
     /// <summary>The top-level adapter types.</summary>
     public HashSet<string> AdapterNames()
         => AllTypes()
@@ -135,6 +221,66 @@ public sealed partial class BoundaryScanner(
             .Select(t => t.Namespace)
             .Distinct()
             .ToArray();
+
+    private IEnumerable<(TypeDefinition Definition, Type Type)> TopLevelAdapters()
+        => AllTypes()
+            .Where(t => t.DeclaringType is null && IsAdapter(t))
+            .Select(t => (t, _assembly.GetType(t.FullName)!));
+
+    private IEnumerable<string> AdapterPlaceProblems(TypeDefinition definition, Type type, string suffix, string fileSuffix)
+    {
+        if (!type.IsPublic)
+            yield return $"{type.FullName}: make the adapter public";
+        if (!type.Name.EndsWith(suffix, StringComparison.Ordinal))
+        {
+            yield return $"{type.FullName}: name the adapter [Feature]{suffix}";
+            yield break;
+        }
+
+        var feature = type.Name[..^suffix.Length];
+        var file = SourceFileOf(definition);
+        var folder = $"/Features/{feature}/";
+        if (file is null || !file.EndsWith(folder + feature + fileSuffix, StringComparison.Ordinal))
+            yield return $"{type.FullName}: move the adapter to Features/{feature}/{feature}{fileSuffix}";
+
+        var featureType = AllTypes().FirstOrDefault(t => t.DeclaringType is null && t.FullName == $"{type.Namespace}.{feature}");
+        var featureFile = featureType is null ? null : SourceFileOf(featureType);
+        if (featureFile is null || !featureFile.EndsWith(folder + feature + ".cs", StringComparison.Ordinal))
+            yield return $"{type.FullName}: put the static class {feature} with its request and handler in Features/{feature}/{feature}.cs, in the namespace {type.Namespace}";
+    }
+
+    private string? SourceFileOf(TypeDefinition type) => SourceFileOf(type.FullName);
+
+    /// <summary>
+    /// The source file of a top-level type: the document of the first sequence point of a method of the type or of a
+    /// nested type, such as the handler of a feature class. Null for a type with no method body.
+    /// </summary>
+    public string? SourceFileOf(string fullName)
+        => _moduleWithPdb.Value.GetType(fullName) is { } type ? DocumentOf(type)?.Replace('\\', '/') : null;
+
+    private static string? DocumentOf(TypeDefinition type)
+        => type.Methods
+               .Select(m => m.DebugInformation.SequencePoints.FirstOrDefault()?.Document.Url)
+               .FirstOrDefault(url => url is not null)
+           ?? type.NestedTypes.Select(DocumentOf).FirstOrDefault(url => url is not null);
+
+    // An adapter sends a MediatR request, so it takes no other service
+    private static bool IsBoundBySdk(Type type)
+        => type == typeof(CancellationToken)
+           || type == typeof(IServiceProvider)
+           || type.Namespace is { } ns && (ns == "MediatR" || ns.StartsWith("ModelContextProtocol", StringComparison.Ordinal));
+
+    private static Type ResultOf(Type type)
+        => type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(Task<>) || type.GetGenericTypeDefinition() == typeof(ValueTask<>))
+            ? type.GetGenericArguments()[0]
+            : type;
+
+    private static bool IsList(Type type) => type != typeof(string) && typeof(System.Collections.IEnumerable).IsAssignableFrom(type);
+
+    private static bool IsIdName(string name)
+        => name.Equals("id", StringComparison.OrdinalIgnoreCase)
+           || name.Equals("identifier", StringComparison.OrdinalIgnoreCase)
+           || name.EndsWith("Id", StringComparison.Ordinal);
 
     private bool IsAdapter(TypeDefinition type)
     {

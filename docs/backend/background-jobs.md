@@ -15,7 +15,7 @@ A job commits with the save that queues it, or it does not exist.
 ## Rules
 
 1. Make each job a `sealed record` with `[Job("wire-name")]` that implements `ITenantJob`. The `TenantId` of the job is the tenant that the job runs as. Only work that must see all tenants is an `ISystemJob` (see [System jobs](#system-jobs)).
-2. Put IDs and small values in a job, not entities and not personal data. The payload is stored, and an operator can read it in the dashboard.
+2. Put IDs, keys built from IDs, and small values in a job, not entities and not personal data. `JobShapeTests` fails on a string that is not an `*Id` or a `*Key`. The payload is stored, and an operator can read it in the dashboard.
 3. Do not change the wire name of a job after you deploy it. BackWave stores the name with each job, and a stored job with an unknown name goes to the quarantine. A new payload must also decode the stored jobs of the old payload. If it cannot, add a job with a new wire name, and keep the old job until no stored job has its name. When the [contract freeze](../backend.md#freeze-the-released-contracts) is on, a test fails on a removed wire name.
 4. Make each handler a `sealed class` that derives from `JobHandler<TJob>`, or from `SystemJobHandler<TJob>` for an `ISystemJob`, and put the work in `RunAsync`. Take `JobScope` in the constructor and give it to the base. The source generator of BackWave finds the job and its handler, so they need no registration.
 5. Put a job and its handler in one file, in the folder of the domain that owns the work. `Domain/ObjectDeletes/DeleteObject.cs` is an example.

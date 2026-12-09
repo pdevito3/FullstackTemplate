@@ -65,6 +65,15 @@ public class DomainEventShapeTests
     }
 
     [Test]
+    public void events_and_handlers_live_in_a_domain_events_namespace()
+    {
+        // Act & Assert
+        TypesOutsideADomainEventsNamespace(Server).ShouldBeEmpty(
+            "Put the event in the DomainEvents folder of the entity that queues it, and the handler in the DomainEvents " +
+            "folder of the entity that it changes, with a namespace that ends in .DomainEvents.");
+    }
+
+    [Test]
     public void the_scan_finds_the_server_events()
     {
         // Act & Assert
@@ -129,6 +138,17 @@ public class DomainEventShapeTests
     }
 
     [Test]
+    public void rule_7_finds_an_event_and_a_handler_outside_a_domain_events_namespace()
+    {
+        // Act & Assert
+        TypesOutsideADomainEventsNamespace(Fixtures).ShouldBe(
+        [
+            "FullstackTemplate.ArchitectureFixtures.Core.Events.EventOutsideDomainEvents",
+            "FullstackTemplate.ArchitectureFixtures.Core.Events.HandlerOutsideDomainEvents",
+        ]);
+    }
+
+    [Test]
     public void the_clean_fixtures_are_found_and_pass()
     {
         // Act & Assert
@@ -158,6 +178,10 @@ public class DomainEventShapeTests
         => Names(assembly.GetTypes().Where(type => type.GetInterfaces().Any(i =>
             i == typeof(INotification)
             || i.IsGenericType && i.GetGenericTypeDefinition() == typeof(INotificationHandler<>))));
+
+    private static string[] TypesOutsideADomainEventsNamespace(Assembly assembly)
+        => Names(EventTypes(assembly).Concat(HandlerTypes(assembly))
+            .Where(type => type.Namespace?.EndsWith(".DomainEvents", StringComparison.Ordinal) != true));
 
     private static IEnumerable<Type> EventTypes(Assembly assembly)
         => assembly.GetTypes().Where(type => !type.IsAbstract && type.IsAssignableTo(typeof(DomainEvent)));

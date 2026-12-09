@@ -276,3 +276,13 @@ M:System.DateOnly.FromDateTime(System.DateTime);Take today with ZonedDate.TodayA
 T:QueryKit.QueryKitExtensions;Filter and sort a list with ApplyFilters and ApplySortOrder of QueryKitInputExtensions.
 T:QueryKit.FilterParser;Filter and sort a list with ApplyFilters and ApplySortOrder of QueryKitInputExtensions.
 T:QueryKit.SortParser;Filter and sort a list with ApplyFilters and ApplySortOrder of QueryKitInputExtensions.
+// A reflection mapper maps at run time and misses a new member with no error. Mapperly writes each map at build time.
+N:AutoMapper;Write the map with Mapperly: a static partial class with [Mapper]. See docs/backend/dtos-and-mappings.md.
+N:Mapster;Write the map with Mapperly: a static partial class with [Mapper]. See docs/backend/dtos-and-mappings.md.
+// Each API version has one definition, in Resources/Entrypoints/Http/ApiVersions.cs, which suppresses these bans.
+M:Asp.Versioning.ApiVersion.#ctor(System.DateOnly,System.Int32,System.Int32,System.String);Map the endpoint to a version of ApiVersions, such as ApiVersions.V1. Add a new version there.
+M:Asp.Versioning.ApiVersion.#ctor(System.DateOnly,System.String);Map the endpoint to a version of ApiVersions, such as ApiVersions.V1. Add a new version there.
+M:Asp.Versioning.ApiVersion.#ctor(System.Double,System.String,System.Func{System.String,System.Boolean});Map the endpoint to a version of ApiVersions, such as ApiVersions.V1. Add a new version there.
+M:Asp.Versioning.ApiVersion.#ctor(System.Double,System.String);Map the endpoint to a version of ApiVersions, such as ApiVersions.V1. Add a new version there.
+M:Asp.Versioning.ApiVersion.#ctor(System.Int32,System.Nullable{System.Int32},System.String);Map the endpoint to a version of ApiVersions, such as ApiVersions.V1. Add a new version there.
+M:Asp.Versioning.ApiVersion.#ctor(System.Nullable{System.DateOnly},System.Nullable{System.Int32},System.Nullable{System.Int32},System.String,System.Func{System.String,System.Boolean});Map the endpoint to a version of ApiVersions, such as ApiVersions.V1. Add a new version there.

@@ -20,7 +20,7 @@ public class ScriptRawStringTests
         var root = FindRepositoryRoot();
         var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview)
             .WithFeatures([new("FileBasedProgram", "true")]);
-        var trees = Directory.EnumerateFiles(Path.Combine(root, "scripts"), "*.cs")
+        var trees = Directory.EnumerateFiles(Path.Combine(root, "scripts"), "*.cs", SearchOption.AllDirectories)
             .Concat(Directory.EnumerateFiles(Path.Combine(root, "FullstackTemplate.SourceGenerators"), "*.cs"))
             .Select(file => CSharpSyntaxTree.ParseText(File.ReadAllText(file), parseOptions, Path.GetRelativePath(root, file)))
             .ToList();

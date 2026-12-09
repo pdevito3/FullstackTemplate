@@ -1,4 +1,4 @@
-namespace FullstackTemplate.Server.Examples.WelcomeEmails;
+namespace FullstackTemplate.Server.Examples.WelcomeEmails.DomainEvents;
 
 using Databases;
 using Domain;

@@ -44,9 +44,10 @@ public static class ContractFreeze
 
     /// <summary>
     /// The lines of a baseline file, with no comment and no empty line. A missing or empty file fails, so that a deleted
-    /// or emptied file cannot turn the freeze off.
+    /// or emptied file cannot turn the freeze off. Pass <paramref name="mayBeEmpty"/> true only when the code has no
+    /// item of the contract, such as an app with no audit action.
     /// </summary>
-    public static IReadOnlyList<string> ReadBaseline(string file)
+    public static IReadOnlyList<string> ReadBaseline(string file, bool mayBeEmpty = false)
     {
         var path = PathOf(file);
         if (!File.Exists(path))
@@ -60,7 +61,7 @@ public static class ContractFreeze
             .Select(line => line.Trim())
             .Where(line => line.Length > 0 && !line.StartsWith('#'))
             .ToList();
-        if (lines.Count == 0)
+        if (lines.Count == 0 && !mayBeEmpty)
         {
             throw new InvalidOperationException($"The contract freeze is on, and the baseline {file} has no entry. Run "
                 + "`dotnet run scripts/freeze-contracts.cs` to write it.");
@@ -81,6 +82,19 @@ public static class ContractFreeze
     /// <summary>Writes a baseline file from the contract of the code: the header as comments, then one line for each item.</summary>
     public static void WriteBaseline(string file, IEnumerable<string> header, IEnumerable<string> lines)
         => File.WriteAllLines(PathOf(file), [.. header.Select(line => $"# {line}"), .. lines]);
+
+    /// <summary>Adds the lines to the end of a baseline file. See <see cref="AppendLines"/>.</summary>
+    public static void AppendToBaseline(string file, IReadOnlyCollection<string> lines) => AppendLines(PathOf(file), lines);
+
+    /// <summary>
+    /// Adds each line to the end of the file on a line of its own. <see cref="File.AppendAllLines(string, IEnumerable{string})"/>
+    /// joins the first line to the last line of a file that has no final newline.
+    /// </summary>
+    public static void AppendLines(string path, IReadOnlyCollection<string> lines)
+    {
+        if (lines.Count > 0)
+            File.WriteAllLines(path, [.. File.ReadAllLines(path), .. lines]);
+    }
 
     private static string RepositoryRoot()
     {

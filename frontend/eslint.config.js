@@ -644,6 +644,11 @@ export default tseslint.config(
     rules: antiSlopRules,
   },
   {
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['src/routeTree.gen.ts'],
+    rules: { 'max-lines': ['error', 1000] },
+  },
+  {
     files: ['src/**/*.{ts,tsx}'],
     plugins: { 'server-state': serverStatePlugin },
     rules: {

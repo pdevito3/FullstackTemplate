@@ -49,6 +49,17 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'dotnet aspire run -- --apphost FullstackTemplate.AppHost',
     'time dotnet aspire describe --format Json | jq .',
     'dotnet tool run aspire describe',
+    'timeout 600 dotnet aspire start --non-interactive',
+    'timeout -s KILL 5m dotnet aspire wait server',
+    'dotnet aspire --log-level Debug start --non-interactive',
+    'dotnet aspire -l Debug describe',
+    'sudo dotnet aspire describe',
+    'sudo -u paul dotnet aspire describe',
+    'time -p dotnet aspire describe',
+    'nice -n 10 dotnet aspire describe',
+    'env -u HOME ASPIRE_X=1 dotnet aspire describe',
+    'nohup dotnet aspire logs server &',
+    'echo server | xargs -I {} dotnet aspire logs {}',
   ])('refuses %s, which has no --apphost', (command) => {
     const result = runHook(command, mainCheckout)
 
@@ -61,6 +72,9 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'dotnet aspire run --apphost FullstackTemplate.AppHost -- --isolated',
     'dotnet aspire start --apphost=FullstackTemplate.AppHost',
     'dotnet tool run aspire start --non-interactive --apphost FullstackTemplate.AppHost',
+    'dotnet aspire start --isolated=false --apphost FullstackTemplate.AppHost',
+    'dotnet aspire start --isolated false --apphost FullstackTemplate.AppHost',
+    'timeout 600 dotnet aspire start --non-interactive --apphost FullstackTemplate.AppHost',
   ])('refuses %s in a worktree, which has no --isolated', (command) => {
     const result = runHook(command, worktree)
 
@@ -71,6 +85,12 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
   it.each([
     'dotnet aspire start --isolated --non-interactive --apphost FullstackTemplate.AppHost',
     'dotnet aspire describe --apphost FullstackTemplate.AppHost',
+    'dotnet aspire start --isolated=true --apphost FullstackTemplate.AppHost',
+    'timeout 600 dotnet aspire start --isolated --non-interactive --apphost FullstackTemplate.AppHost',
+    'dotnet aspire --log-level Debug ps',
+    'aspire /?',
+    'dotnet aspire otel logs --dashboard-url http://localhost:18888',
+    'dotnet aspire otel spans server --dashboard-url=http://localhost:18888',
     'dotnet aspire ps',
     'dotnet aspire doctor',
     'dotnet aspire --version',
@@ -88,6 +108,23 @@ describe('the agent hook that keeps an Aspire command on its own stack', () => {
     'grep -rn "aspire describe" docs',
   ])('allows %s in a worktree', (command) => {
     const result = runHook(command, worktree)
+
+    expect(result.status).toBe(0)
+    expect(result.stderr).toBe('')
+  })
+
+  it.each([
+    `cd ${worktree} && dotnet aspire start --apphost FullstackTemplate.AppHost`,
+    'cd ../worktree && dotnet aspire start --apphost FullstackTemplate.AppHost',
+  ])('refuses %s from the main checkout, because the cd moves into a worktree', (command) => {
+    const result = runHook(command, mainCheckout)
+
+    expect(result.status).toBe(2)
+    expect(result.stderr).toContain('Add --isolated')
+  })
+
+  it('allows a start with no --isolated after a cd from a worktree into the main checkout', () => {
+    const result = runHook(`cd ${mainCheckout} && dotnet aspire start --non-interactive --apphost FullstackTemplate.AppHost`, worktree)
 
     expect(result.status).toBe(0)
     expect(result.stderr).toBe('')

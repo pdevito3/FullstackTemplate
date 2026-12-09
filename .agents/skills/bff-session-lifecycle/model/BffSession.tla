@@ -510,7 +510,10 @@ RowExpires(k) ==
     /\ row' = [row EXCEPT ![k].expired = TRUE]
     /\ UNCHANGED <<idpVars, rowLock, lock, jtiUsed, idpLock, inflight, crashes, lVars, rVars, oVars, bVars, why, refusedWithRows>>
 
-\* EfBffSessionStore.DeleteEndedAsync. It does not revoke the refresh token.
+\* EfBffSessionStore.DeleteEndedAsync. It does not revoke the refresh token. Before its deletes, each run of
+\* BffSessionCleanupService.CleanupAsync reads EfBffSessionStore.HasEndedAsync and LogoutTokenReplayCache.HasExpiredAsync
+\* with no lock, and stops when both are false. These reads change no state, and a run that stops is a step that does
+\* not occur, so the model has no action for them.
 CleanupDeletes(k) ==
     /\ row[k].exists /\ row[k].expired /\ rowLock[k] = 0
     /\ row' = [row EXCEPT ![k].exists = FALSE]

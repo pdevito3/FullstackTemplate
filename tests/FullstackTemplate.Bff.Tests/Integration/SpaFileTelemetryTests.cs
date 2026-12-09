@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Net;
+using FullstackTemplate.Bff.Tests.Fakes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -21,7 +22,7 @@ public sealed class SpaFileTelemetryTests : IDisposable
         return webRoot;
     });
 
-    private readonly List<Activity> _exported = [];
+    private readonly ExportedSpans _exported = new();
     private readonly ConcurrentQueue<Activity> _stopped = new();
     private readonly ConcurrentQueue<(Activity Span, bool Recorded)> _measured = new();
     private ActivityListener? _stopWatch;
@@ -168,7 +169,7 @@ public sealed class SpaFileTelemetryTests : IDisposable
             published ? new Dictionary<string, string?> { ["services:webfrontend:http:0"] = "" } : null,
             services =>
             {
-                services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(_exported));
+                services.ConfigureOpenTelemetryTracerProvider(tracing => tracing.AddInMemoryExporter(_exported.ExporterTarget));
                 if (published)
                     services.Configure<StaticFileOptions>(options => options.FileProvider = new PhysicalFileProvider(WebRoot.Value));
             });
@@ -226,17 +227,9 @@ public sealed class SpaFileTelemetryTests : IDisposable
         }
     }
 
-    private bool Exported(Activity span)
-    {
-        lock (_exported)
-            return _exported.Any(a => a.SpanId == span.SpanId);
-    }
+    private bool Exported(Activity span) => _exported.Snapshot().Any(a => a.SpanId == span.SpanId);
 
-    private List<Activity> ExportedTrace(ActivityTraceId traceId)
-    {
-        lock (_exported)
-            return [.. _exported.Where(a => a.TraceId == traceId)];
-    }
+    private List<Activity> ExportedTrace(ActivityTraceId traceId) => [.. _exported.Snapshot().Where(a => a.TraceId == traceId)];
 
     // ASP.NET Core records the request duration before the span stops, so a span that drops out only at its end
     // still gives the metric an exemplar that leads nowhere.

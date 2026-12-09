@@ -84,6 +84,9 @@ internal sealed partial class App(string root)
 {
     private const string InitScript = "scripts/init.cs";
 
+    // init.cs writes the forms of the template name to this record, so it keeps the template name as init.cs does
+    private const string InitRenameRecord = "scripts/init-rename.json";
+
     private const string ExamplesRemovedRecord = "scripts/examples-removed.txt";
     private const string RemoveExamplesScript = "scripts/remove-examples.cs";
 
@@ -147,7 +150,7 @@ internal sealed partial class App(string root)
                 Rename them to the name of the app in a commit of their own, as init.cs does, then run the script again. Without that, the merge adds a second copy of each file.
                 """);
 
-        Git(root, out var grep, "grep", "-I", "-n", "-E", "FullstackTemplate|fullstacktemplate|fullstack-template|Fullstack Template", "--", ".", $":!{InitScript}");
+        Git(root, out var grep, "grep", "-I", "-n", "-E", "FullstackTemplate|fullstacktemplate|fullstack-template|Fullstack Template", "--", ".", $":!{InitScript}", $":!{InitRenameRecord}");
         var keptLines = grep.Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Where(KeepsTemplateName)
             .ToList();

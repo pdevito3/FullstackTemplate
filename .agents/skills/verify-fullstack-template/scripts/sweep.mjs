@@ -404,6 +404,141 @@ export function markLayoutFaults() {
   return faults
 }
 
+// The elements that show no focus ring today. Each fix changes the look of a shared component in ui/, so a person
+// decides it. Remove an entry when its element shows a ring.
+export const knownMissingRings = [
+  // CommandInput: its InputGroup has shadow-none!, and the ring of InputGroup needs an input with the slot input-group-control.
+  '[data-slot=command-input]',
+  // Input and Textarea: the aria-invalid ring wins over the focus-visible ring, so the focus does not change an invalid field.
+  'input[aria-invalid=true], textarea[aria-invalid=true]',
+]
+
+// Each element that the Tab key reaches shows a focus ring when the keyboard focuses it: an outline or a box shadow that
+// the focus adds to the element, to one of its three nearest ancestors, or to the box that draws a visually hidden input.
+// An item of a list, a menu, a grid, or a tree can show it with a background instead, or with a hidden box inside it
+// that has a background, such as the highlight that @animate-ui moves from item to item.
+// focus({ focusVisible: true }) matches :focus-visible, so the check presses no key. Transitions are off while it runs,
+// so that a ring shows at once.
+// With an open overlay, it checks only the elements in the overlay, because a focus outside closes a popover.
+export async function markFocusRingFaults({ insideOverlay, known }) {
+  document.querySelectorAll('[data-sweep-fault]').forEach((el) => el.removeAttribute('data-sweep-fault'))
+  // React Aria sets data-focus-visible only when the last input was a key, and a recipe often ends with a click. A key
+  // event on the document sets the keyboard mode, as a press of Tab does, and no element gets it.
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F24', bubbles: true }))
+  document.dispatchEvent(new KeyboardEvent('keyup', { key: 'F24', bubbles: true }))
+  const overlays = '[role=dialog], [role=alertdialog], [role=menu], [role=listbox], [data-slot=popover-content]'
+  const root = insideOverlay ? [...document.querySelectorAll(overlays)].filter((el) => el.checkVisibility()).at(-1) : document.body
+  if (!root) return []
+  const focusable = [...root.querySelectorAll('a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex], [contenteditable]')]
+    .filter((el) => !el.matches(':disabled') && !el.closest('[inert]') && el.checkVisibility({ visibilityProperty: true }))
+  const tabbable = focusable.filter((el) => el.tabIndex >= 0 && !known.some((selector) => el.matches(selector)))
+  // An item of a list, a menu, a grid, or a tree may show the focus with its background, as the arrow keys move it.
+  const item = '[role=option], [role^=menuitem], [role=gridcell], [role=row], [role=treeitem]'
+  // A box of display: contents has no size, and it does not clip.
+  const isClipped = (el) => {
+    const style = getComputedStyle(el)
+    if (style.display === 'contents') return false
+    const box = el.getBoundingClientRect()
+    return style.clip !== 'auto' || (box.width <= 1 && box.height <= 1)
+  }
+  const nodesOf = (el) => {
+    let host = el
+    for (let node = el; node && node !== document.body; node = node.parentElement) {
+      if (isClipped(node)) host = node.parentElement
+    }
+    const nodes = [el, host, ...[...host.querySelectorAll('*')].slice(0, 200)]
+    for (let node = host.parentElement, i = 0; node && node !== document.body && i < 3; node = node.parentElement, i++) nodes.push(node)
+    return { host, nodes: [...new Set(nodes)] }
+  }
+  const isTransparent = (color) => color === 'transparent' || /,\s*0\)$|\/\s*0\)$/.test(color)
+  // A computed box shadow lists its layers with commas, and a color such as rgba(0, 0, 0, 0) has commas too.
+  const shadowLayers = (value) => (value === 'none' ? [] : value.split(/,(?![^(]*\))/).map((layer) => layer.trim()))
+  const isShown = (layer) => {
+    const color = layer.match(/^(\w+\([^)]*\)|transparent)/)?.[0] ?? ''
+    return !isTransparent(color) && [...layer.slice(color.length).matchAll(/(-?[\d.]+)px/g)].some(([, length]) => parseFloat(length) !== 0)
+  }
+  // The highlight box is a child of the item, and it fills the item.
+  const backgroundOf = (node) => {
+    const box = node.getBoundingClientRect()
+    const fills = (child) => {
+      const childBox = child.getBoundingClientRect()
+      return Math.abs(childBox.width - box.width) <= 2 && Math.abs(childBox.height - box.height) <= 2
+    }
+    return [node, ...[...node.children].filter((child) => child.matches('[aria-hidden=true]') && fills(child))]
+      .map((el) => getComputedStyle(el).backgroundColor).filter((color) => !isTransparent(color))
+      .map((color) => `background ${color}`).join(' ')
+  }
+  const ringsOf = (node) => ['', '::before', '::after'].map((pseudo) => {
+    const style = getComputedStyle(node, pseudo || null)
+    const outline = style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 && !isTransparent(style.outlineColor)
+      ? `outline ${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}` : ''
+    const background = pseudo === '' && node.matches(item) ? backgroundOf(node) : ''
+    return [outline, background, ...shadowLayers(style.boxShadow).filter(isShown)].filter(Boolean).join(' | ')
+  })
+  const faults = []
+  // A constructed style sheet, because a Content Security Policy with no 'unsafe-inline' in style-src refuses a style element.
+  const noTransitions = new CSSStyleSheet()
+  noTransitions.replaceSync('*, *::before, *::after { transition-duration: 0s !important; transition-delay: 0s !important; }')
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, noTransitions]
+  // React renders a state that a focus event sets, such as data-focus-visible, in a microtask.
+  const rendered = () => new Promise((resolve) => setTimeout(resolve, 0))
+  // A highlight moves to the focused item in an animation frame, with an animation. The check ends the animation.
+  const frames = () => new Promise((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+    setTimeout(resolve, 100)
+  })
+  const settled = async (el) => {
+    await rendered()
+    if (!el.matches(item)) return
+    await frames()
+    for (const animation of el.parentElement.getAnimations({ subtree: true })) {
+      if (animation.effect?.getComputedTiming().endTime !== Infinity) animation.finish()
+    }
+  }
+  // Before each element, the focus goes to an element outside the boxes that the check reads, so that a ring of a group
+  // that holds both is off. With no such element, a blur. A dialog that holds the focus takes it back after a blur, and
+  // then the focus goes to another item of the same group, such as another option of a list box. That element does not
+  // open a list on focus.
+  const opensOnFocus = '[role=combobox], [aria-haspopup]:not([aria-haspopup=false])'
+  for (const el of tabbable) {
+    // A focus of an element before it can remove it, as a row that a list renders again.
+    if (!el.isConnected) continue
+    const { host, nodes } = nodesOf(el)
+    const candidates = focusable.filter((other) => !other.matches(opensOnFocus) && !host.contains(other) && !other.contains(el))
+    const away = candidates.find((other) => !nodes.some((node) => node.contains(other)))
+    if (away) {
+      away.focus({ focusVisible: true, preventScroll: true })
+      await settled(el)
+    } else {
+      // React Aria gives the focus back to a dialog in an animation frame after the blur. A hidden window runs no frames.
+      document.activeElement?.blur()
+      await frames()
+    }
+    if (!away && host.contains(document.activeElement) && candidates.length) {
+      candidates[0].focus({ focusVisible: true, preventScroll: true })
+      await settled(el)
+    }
+    const before = nodes.map(ringsOf)
+    el.focus({ focusVisible: true, preventScroll: true })
+    await settled(el)
+    if (document.activeElement !== el) continue
+    const after = nodes.map(ringsOf)
+    const showsRing = after.some((rings, i) => rings.some((ring, part) => ring !== '' && ring !== before[i][part]))
+    if (showsRing) continue
+    el.setAttribute('data-sweep-fault', `${el.getAttribute('data-sweep-fault') ?? ''} ${faults.length}`.trim())
+    const name = el.getAttribute('aria-label') ?? el.textContent.trim().replace(/\s+/g, ' ').slice(0, 80)
+    faults.push({ kind: 'focus ring is missing', element: el.dataset.slot ?? el.closest('[data-slot]')?.dataset.slot ?? el.tagName.toLowerCase(),
+      text: name, how: 'shows no outline or box shadow when the keyboard focuses it' })
+  }
+  document.activeElement?.blur()
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((sheet) => sheet !== noTransitions)
+  return faults
+}
+
+// The focus ring check holds the UI of the app. The login page of the IdP and the BackWave dashboard under /backwave
+// come from other projects, so the app cannot change their focus rings.
+export const ownsPage = (url, webUrl) => new URL(url).origin === new URL(webUrl).origin && !new URL(url).pathname.startsWith('/backwave')
+
 function recordFault(faults, measured, { at, url, config }) {
   const key = [new URL(url).pathname, measured.kind, measured.element, measured.text, measured.how.replace(/-?\d+/g, '')].join('|')
   const known = faults.find((fault) => fault.key === key)
@@ -421,7 +556,7 @@ function recordFault(faults, measured, { at, url, config }) {
 // or forgets the last focused element, so that the next focus check does not report a loss that the sweep caused.
 // A loss from before the capture stays for the focus check at the end of the step.
 // A capture that holds an open overlay is swept at the size and the font of the recipe, and its screenshots do not scroll.
-export async function sweepCapture({ page, cdp, settle, outDir, capture, faults, holdsOverlay }) {
+export async function sweepCapture({ page, cdp, settle, outDir, capture, faults, holdsOverlay, webUrl }) {
   const url = page.url()
   const resting = { ...page.viewportSize(), scheme: 'light', fontSize: 16 }
   const scroll = await page.evaluate(() => [scrollX, scrollY])
@@ -436,12 +571,36 @@ export async function sweepCapture({ page, cdp, settle, outDir, capture, faults,
   await page.evaluate(() => document.querySelectorAll('[data-sweep-fault]').forEach((el) => el.removeAttribute('data-sweep-fault')))
   await applyConfig(page, cdp, settle, resting)
   await page.evaluate(([x, y]) => scrollTo(x, y), scroll)
+  await page.evaluate(() => document.querySelectorAll('[aria-expanded=true]').forEach((el) => el.setAttribute('data-sweep-expanded', '')))
+  const focusRingFaults = ownsPage(url, webUrl) ? await page.evaluate(markFocusRingFaults, { insideOverlay: Boolean(holdsOverlay), known: knownMissingRings }) : []
+  for (const [index, measured] of focusRingFaults.entries()) {
+    const fault = recordFault(faults, measured, { at: capture, url, config: resting })
+    if (fault) await screenshotOf(page, `[data-sweep-fault~="${index}"]`, path.join(outDir, fault.screenshot), { scroll: !holdsOverlay })
+  }
+  await page.evaluate(([x, y]) => {
+    document.querySelectorAll('[data-sweep-fault]').forEach((el) => el.removeAttribute('data-sweep-fault'))
+    scrollTo(x, y)
+  }, scroll)
   await focused.evaluate((el) => {
-    if (!el || el === document.body) return
+    if (!el || el === document.body) {
+      window.__sweepFocused = null
+      return
+    }
     if (el.isConnected) el.focus({ preventScroll: true })
     window.__sweepFocused = document.activeElement === document.body ? null : document.activeElement
   })
   await focused.dispose()
+  // The focus ring check moved the focus. A combobox that opens its list on focus opens it again when it gets the focus
+  // back, so Escape closes a list that was closed at the capture.
+  const opened = await page.evaluate(() => {
+    const opened = document.querySelector('[aria-expanded=true]:not([data-sweep-expanded])') !== null
+    document.querySelectorAll('[data-sweep-expanded]').forEach((el) => el.removeAttribute('data-sweep-expanded'))
+    return opened
+  })
+  if (opened) {
+    await page.keyboard.press('Escape')
+    await settle()
+  }
 }
 
 async function screenshotOf(page, selector, file, { scroll }) {

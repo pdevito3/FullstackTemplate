@@ -221,7 +221,7 @@ async function capture(name, { fullPage = true, sweep: sweepPage = true } = {}) 
   const aria = await page.locator('body').ariaSnapshot()
   writeFileSync(path.join(outDir, `${base}.aria.txt`), `# ${page.url()}\n${aria}\n`)
   log('steps.log', `cap   ${base} ${page.url()}`)
-  if (sweep && sweepPage && name !== 'failure') await sweepCapture({ page, cdp, settle, outDir, capture: base, faults: sweepFaults, holdsOverlay: !fullPage })
+  if (sweep && sweepPage && name !== 'failure') await sweepCapture({ page, cdp, settle, outDir, capture: base, faults: sweepFaults, holdsOverlay: !fullPage, webUrl: stack.urls.web })
 }
 
 // Logs in through the real BFF and the IdP of the stack, then returns the user's `name` claim from the BFF.

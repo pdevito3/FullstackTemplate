@@ -3,6 +3,8 @@
 // quotes, and rarer wrappers such as `timeout` and `nohup` go through.
 import { readFileSync } from 'node:fs'
 
+import { commandSegments } from './command-segments.mjs'
+
 const refusal = `This repo does not use Prettier and has no Prettier config. Prettier rewrites a whole file to another style.
 Keep the style of the file that you edit. To check the frontend, run \`pnpm lint\` in frontend/.`
 
@@ -12,10 +14,6 @@ const runners = new Set([
 ])
 const flagsWithValue = new Set(['-C', '--dir', '--prefix', '-F', '--filter', '-p', '--package', '-n', '-I'])
 const prettierFile = /^prettier(@.+|\.c?js)?$/
-
-const heredocBody = /<<-?\s*\\?(['"]?)([\w.-]+)\1(.*)\n[\s\S]*?\n[ \t]*\2[ \t]*$/gm
-const escapeQuoteOrComment = /\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|(?<!\S)#.*/g
-const commandBoundary = /[;&|()`\n]|\s-exec(?:dir)?\s/
 
 function commandWord(segment) {
   const words = segment.trim().split(/\s+/)
@@ -27,11 +25,7 @@ function commandWord(segment) {
 }
 
 function runsPrettier(command) {
-  return command
-    .replace(heredocBody, '$3')
-    .replace(escapeQuoteOrComment, (text) => (text === '\\\n' ? ' ' : '""'))
-    .split(commandBoundary)
-    .some((segment) => prettierFile.test(commandWord(segment)))
+  return commandSegments(command).some((segment) => prettierFile.test(commandWord(segment)))
 }
 
 const { tool_input: toolInput } = JSON.parse(readFileSync(0, 'utf8'))

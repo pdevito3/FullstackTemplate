@@ -72,6 +72,19 @@ public class ObjectDeletesTests
     }
 
     [Test]
+    [Arguments("ten_a", null)]
+    [Arguments("ten_a/..", "tenants/ten_a/files/f1")]
+    [Arguments("usr_a", "tenants/usr_a/files/f1")]
+    public void an_object_delete_needs_a_key_and_a_tenant_id(string tenantId, string? key)
+    {
+        // Act
+        var act = () => new DeleteObject(tenantId, key is null ? null! : new ObjectKey(key));
+
+        // Assert
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Test]
     [Arguments("ten_a/..")]
     [Arguments("ten_")]
     [Arguments("usr_a")]

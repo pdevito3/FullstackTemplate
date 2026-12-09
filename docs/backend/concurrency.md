@@ -42,7 +42,7 @@ Obey these rules for a marked command. Tests enforce rules 1, 2, and 4.
 1. The request has no `Version`, also in a DTO in it. With a version, a lost race is a stale version on each run. The behavior then runs the command 20 times, and the caller gets a concurrent change, not the stale version that it must get. `RunAgainRequestTests` fails on such a request.
 2. Send the command only from an entrypoint (HTTP, gRPC, or MCP), not from a handler or a domain event handler. `DiscardLostRace` clears each tracked change of the DI scope, also the changes of the handler that sent the command. `EntrypointBoundaryTests` fails when core code creates or copies a marked command.
 3. Do the work that leaves the process, such as a log of the change, a metric, or a call to another service, after the save. The handler runs again from the start, so the work before the save runs one time for each run.
-4. The handler saves one time. A second run after a lost second save would apply the first save again. `EntrypointBoundaryTests` counts the save calls.
+4. The handler saves one time. A second run after a lost second save would apply the first save again. `EntrypointBoundaryTests` counts the save calls in the code of the handler. It does not see a save in a loop or in a service that the handler calls.
 5. The handler gives the same end state when it runs again after its own commit, such as an add of a permission that is already there. In the window of [Lost reply of a commit](#lost-reply-of-a-commit), a save that committed can fail its `xmin` check, and the command runs again. A delete then gets 404 for a delete that worked. Do not mark a command that adds to a value, such as an increment.
 
 The tests do not see these breaks of the rules. Check them in the review:
@@ -82,7 +82,7 @@ For a new rule, add a field such as `RootLock.Clinic` with a new number and the 
 3. Do not change an entity or record an action before the work. `RootLock` throws if the context has changes. A run again after a transient failure clears the tracker, so it would save without them.
 4. Do the work that leaves the process after the work, such as a log or a metric. The work can run more than one time.
 5. Send a command that takes a lock only from an entrypoint (HTTP, gRPC, or MCP). A run again after a transient failure detaches each tracked entity of the DI scope, also the entities of a handler that sent the command. `EntrypointBoundaryTests` fails when core code creates such a command.
-6. Take one `RootLock` in a command. A command that holds one lock and waits for a second lock can deadlock with a command that takes the two locks in the other order. `EntrypointBoundaryTests` fails on a second `RootLock` call.
+6. Take one `RootLock` in a command. A command that holds one lock and waits for a second lock can deadlock with a command that takes the two locks in the other order. `EntrypointBoundaryTests` fails on a second `RootLock` call in the code of the handler.
 7. Write a race test that waits with `PauseAtQuery.WaitUntilBlockedAsync` until the rival waits on the lock. See `TenantDeleteRaceTests.cs`. `RaceTestTests` fails when no test with `PauseAtQuery` names a feature that takes the exclusive lock.
 
 `RootLock` does these steps for you:

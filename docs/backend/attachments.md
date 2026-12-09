@@ -288,7 +288,7 @@ Do not put an object under `tenants/` that no `StoredFile` of a row names, becau
 
 ## Tenant isolation
 
-- Make the key from IDs only. Do not put a file name in a key, because the user types it. `StoredFile.Accept` starts the key with `tenants/{tenantId}/`, so a tenant delete finds each file of the tenant.
+- Make the key from IDs only. Do not put a file name in a key, because the user types it. `StoredFile.Accept` starts the key with `tenants/{tenantId}/`, so a tenant delete finds each file of the tenant. It refuses a path segment with a character other than a lower-case letter, a digit, `_`, or `-` (see `ObjectKey`).
 - Load the owner through the tenant filter before a sign, an add, or a delete. A record of another tenant then gives 404.
 - The add takes the shared lock of the tenant, so that a row does not land in a tenant that a delete removes.
 

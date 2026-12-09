@@ -58,7 +58,7 @@ public class GetUserByIdentifierDuringDeleteTests : TestBase
         var (admin, member, other) = await AddTenantWithOtherMemberAsync();
 
         // Act
-        var error = await ReadDuringDeleteAsync<ForbiddenAccessException>(BeforeRecordRead, member, other.Identifier,
+        var error = await ReadDuringDeleteAsync<ForbiddenAccessException>(BeforeCallerLoad, member, other.Identifier,
             rival => rival.SendAsync(new DeleteUser.Command(other.Id)), admin);
 
         // Assert

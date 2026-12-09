@@ -44,7 +44,7 @@ internal static class ObjectDeleteRequestsDrain
                 jobs.Add(job);
             else
                 Logger.Here().Warning(
-                    "Dropped object delete request {ObjectDeleteRequestId} of tenant {TenantId}, because its key {StorageKey} is not under the tenant. If the object exists, delete it by hand",
+                    "Dropped object delete request {ObjectDeleteRequestId} of tenant {TenantId}, because its key {StorageKey} is not an object key under the tenant. If the object exists, delete it by hand",
                     request.Id, request.TenantId, request.Key);
         }
 
@@ -64,7 +64,7 @@ internal static class ObjectDeleteRequestsDrain
         try
         {
             if (!request.IsPrefix)
-                return PendingJob.Of(new DeleteObject(request.TenantId, request.Key));
+                return PendingJob.Of(new DeleteObject(request.TenantId, new ObjectKey(request.Key)));
             return request.Key == StoredFile.TenantPrefix(request.TenantId)
                 ? PendingJob.Of(new DeleteTenantObjects(request.TenantId))
                 : null;

@@ -89,7 +89,7 @@ public sealed class DropObjectDeleteRequestsMigrationTests : IAsyncDisposable
         // Assert
         (await services.GetRequiredService<BackWaveMonitor>().ListJobsAsync()).Count.ShouldBe(3);
         (await StoredJobs.QueuedAsync<DeleteObject>(services, keyTenant))
-            .ShouldBe([new DeleteObject(keyTenant, key), new DeleteObject(keyTenant, deadKey)], ignoreOrder: true);
+            .ShouldBe([new DeleteObject(keyTenant, new ObjectKey(key)), new DeleteObject(keyTenant, new ObjectKey(deadKey))], ignoreOrder: true);
         (await StoredJobs.QueuedAsync<DeleteTenantObjects>(services, prefixTenant))
             .ShouldBe([new DeleteTenantObjects(prefixTenant)]);
         (await TableExistsAsync()).ShouldBeFalse();
@@ -135,7 +135,7 @@ public sealed class DropObjectDeleteRequestsMigrationTests : IAsyncDisposable
 
         // Assert
         (await services.GetRequiredService<BackWaveMonitor>().ListJobsAsync()).Count.ShouldBe(1);
-        (await StoredJobs.QueuedAsync<DeleteObject>(services, tenant)).ShouldBe([new DeleteObject(tenant, key)]);
+        (await StoredJobs.QueuedAsync<DeleteObject>(services, tenant)).ShouldBe([new DeleteObject(tenant, new ObjectKey(key))]);
         (await TableExistsAsync()).ShouldBeFalse();
     }
 

@@ -22,7 +22,7 @@ public class ObjectDeletesTests
         var jobs = ObjectDeletes.ForDeleted([.. attachments, new object()]).Select(j => j.Job);
 
         // Assert
-        jobs.ShouldBe(attachments.Select(a => new DeleteObject("ten_a", a.File.StorageKey)), ignoreOrder: true);
+        jobs.ShouldBe(attachments.Select(a => new DeleteObject("ten_a", new ObjectKey(a.File.StorageKey))), ignoreOrder: true);
     }
 
     [Test]
@@ -37,7 +37,7 @@ public class ObjectDeletesTests
             .Select(j => j.Job);
 
         // Assert
-        jobs.ShouldBe([new DeleteTenantObjects(tenant.Id), new DeleteObject("ten_other", other.File.StorageKey)],
+        jobs.ShouldBe([new DeleteTenantObjects(tenant.Id), new DeleteObject("ten_other", new ObjectKey(other.File.StorageKey))],
             ignoreOrder: true);
     }
 
@@ -65,7 +65,20 @@ public class ObjectDeletesTests
     public void an_object_delete_needs_a_key_under_the_prefix_of_a_tenant(string? tenantId, string? key)
     {
         // Act
-        var act = () => new DeleteObject(tenantId!, key!);
+        var act = () => new DeleteObject(tenantId!, new ObjectKey(key!));
+
+        // Assert
+        act.ShouldThrow<ArgumentException>();
+    }
+
+    [Test]
+    [Arguments("ten_a", null)]
+    [Arguments("ten_a/..", "tenants/ten_a/files/f1")]
+    [Arguments("usr_a", "tenants/usr_a/files/f1")]
+    public void an_object_delete_needs_a_key_and_a_tenant_id(string tenantId, string? key)
+    {
+        // Act
+        var act = () => new DeleteObject(tenantId, key is null ? null! : new ObjectKey(key));
 
         // Assert
         act.ShouldThrow<ArgumentException>();

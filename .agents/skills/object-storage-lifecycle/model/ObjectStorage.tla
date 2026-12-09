@@ -213,6 +213,8 @@ CrashAdder(a) ==
 (* DeleteTenant, and AppDbContext.PrepareWrite with ObjectDeletes.ForDeleted.       *)
 
 \* One save: the soft delete of the row and its DeleteObject job commit together.
+\* The job takes the ObjectKey of the row. StoredFile.Accept makes each key through ObjectKey, so ForDeleted
+\* does not refuse the key of a row that it made.
 DeleteAttachment(a) ==
     /\ tenant = "live" /\ row[a] = "live"
     /\ row' = [row EXCEPT ![a] = "deleted"]

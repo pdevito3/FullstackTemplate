@@ -4,6 +4,7 @@ using System.CodeDom.Compiler;
 using System.ComponentModel;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using FullstackTemplate.Server.Domain.Users;
 using FullstackTemplate.Server.Resources;
 using FullstackTemplate.Server.Resources.Entrypoints.Http;
 using global::Grpc.Core;
@@ -54,6 +55,8 @@ public sealed partial class BoundaryScanner(
         "Google.Rpc",
         "ModelContextProtocol",
     ];
+
+    private static readonly string[] PermissionCheckTypes = [typeof(Caller).FullName!, typeof(IPermissionGuard).FullName!];
 
     private readonly Assembly _assembly = assembly;
     private readonly string _rootNamespace = rootNamespace;
@@ -203,6 +206,100 @@ public sealed partial class BoundaryScanner(
             .Order(StringComparer.Ordinal)
             .ToArray();
 
+    /// <summary>
+    /// Rule 8: the request handlers that read a <c>DbSet</c> of the context before their first permission check. A
+    /// permission check is a <c>Require*</c> method of <c>Caller</c> or <c>IPermissionGuard</c>, or a method of the
+    /// assembly that calls one, such as a guard method of an entity action. A handler with no check is not in the rule.
+    /// The result names the top-level type of the handler.
+    /// </summary>
+    public string[] HandlersThatQueryBeforeTheCheck()
+    {
+        var checks = PermissionChecks();
+        return AllTypes()
+            .Where(IsRequestHandler)
+            .Where(handler => handler.Methods.Where(m => m.Name == "Handle").Any(handle =>
+            {
+                var body = BodyOf(handle).ToList();
+                var check = body.FindIndex(i => CallsAny(i, checks));
+                return check > 0 && body.Take(check).Any(ReadsADbSet);
+            }))
+            .Select(type => Outermost(type).FullName)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
+
+    /// <summary>
+    /// Rule 9: the adapters that use <see cref="Caller"/> or <see cref="IPermissionGuard"/>. The handler checks the
+    /// permission, so each entrypoint gets the same check.
+    /// </summary>
+    public string[] AdaptersThatCheckAPermission()
+        => TypesWithDependencyOnAny(AdapterTypes(), PermissionCheckTypes, []);
+
+    /// <summary>
+    /// Rule 10: the adapters with a catch or a filter block. The exception handler of the entrypoint maps each domain
+    /// exception to a response, so each entrypoint gives the same response. The catch that the compiler adds to the
+    /// state machine of an async method, or for an <c>await using</c>, does not count.
+    /// </summary>
+    public string[] AdaptersThatCatch()
+        => AdapterTypes()
+            .Where(type => type.Methods.Any(method => method.HasBody && method.Body.ExceptionHandlers.Any(handler =>
+                handler.HandlerType is ExceptionHandlerType.Catch or ExceptionHandlerType.Filter
+                && !IsAsyncMachineCatch(handler) && !IsAwaitUsingCatch(handler))))
+            .Select(type => Outermost(type).FullName)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Rule 11: the handlers of an <see cref="IRunsAgainWhenRaced"/> request with more than one save. A run again
+    /// discards the tracked changes of the lost run, so a first save that committed would run again with the second.
+    /// The handler makes each change, then saves one time. A save in a lambda or an async method of the handler counts.
+    /// </summary>
+    public string[] RunAgainHandlersThatSaveMoreThanOnce()
+        => RequestHandlers()
+            .Where(handler => HandledRequests(handler).Any(r => RunAgainRequest(r) is not null))
+            .Where(handler => CallSites(handler, IsSave) > 1)
+            .Select(handler => handler.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Rule 12: the handlers that take a root lock more than one time. A second lock while the first is held can
+    /// deadlock with a request that takes them in the other order, and a second lock after the first is free loses
+    /// what the first one guarded.
+    /// </summary>
+    public string[] HandlersThatTakeMoreThanOneLock()
+        => RequestHandlers()
+            .Where(handler => CallSites(handler, TakesARootLock) > 1)
+            .Select(handler => handler.FullName)
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>
+    /// Rule 13: the core types that create a request whose handler takes a root lock. MediatR runs the handler in the
+    /// scope and the transaction of the sender, so a sender that holds a lock or an open transaction waits on itself.
+    /// Only an entrypoint sends such a request. The request type itself, such as its copy method, does not count.
+    /// </summary>
+    public string[] CoreThatCreatesALockingRequest()
+    {
+        var locking = RequestHandlers()
+            .Where(handler => CallSites(handler, TakesARootLock) > 0)
+            .SelectMany(HandledRequests)
+            .Select(r => r.FullName)
+            .ToHashSet(StringComparer.Ordinal);
+        return CoreTypes()
+            .Where(type => type.Methods
+                .Where(method => method.HasBody && method.Name != "<Clone>$")
+                .SelectMany(method => method.Body.Instructions)
+                .Any(i => CreatedType(i) is { } created && locking.Contains(created.FullName)
+                    && created.Resolve() is { } request && Outermost(request) != Outermost(type)))
+            .Select(type => Outermost(type).FullName)
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .ToArray();
+    }
+
     /// <summary>The top-level adapter types.</summary>
     public HashSet<string> AdapterNames()
         => AllTypes()
@@ -282,6 +379,34 @@ public sealed partial class BoundaryScanner(
            || name.Equals("identifier", StringComparison.OrdinalIgnoreCase)
            || name.EndsWith("Id", StringComparison.Ordinal);
 
+    private IEnumerable<TypeDefinition> AdapterTypes()
+    {
+        var adapterNames = AdapterNames();
+        return AllTypes().Where(t => adapterNames.Contains(Outermost(t).FullName));
+    }
+
+    // The state machine of an async method catches each exception and gives it to the builder of the task
+    private static bool IsAsyncMachineCatch(ExceptionHandler handler)
+    {
+        for (var instruction = handler.HandlerStart; instruction is not null && instruction != handler.HandlerEnd; instruction = instruction.Next)
+            if (instruction.Operand is MethodReference { Name: "SetException" } method
+                && method.DeclaringType.Namespace == "System.Runtime.CompilerServices")
+                return true;
+        return false;
+    }
+
+    // An await using keeps the exception of its body in a variable, and throws it again after DisposeAsync. A catch
+    // with no type in C# pops the exception instead
+    private static bool IsAwaitUsingCatch(ExceptionHandler handler)
+    {
+        if (handler.CatchType?.FullName != typeof(object).FullName || handler.HandlerStart.OpCode.Code == Code.Pop)
+            return false;
+        for (var instruction = handler.HandlerStart; instruction is not null && instruction != handler.HandlerEnd; instruction = instruction.Next)
+            if (instruction.OpCode.Code is Code.Call or Code.Callvirt or Code.Newobj)
+                return false;
+        return true;
+    }
+
     private bool IsAdapter(TypeDefinition type)
     {
         var reflected = _assembly.GetType(type.FullName.Replace('/', '+'));
@@ -317,9 +442,12 @@ public sealed partial class BoundaryScanner(
             || type.NestedTypes.Any(HasGeneratedCode);
     }
 
-    // A struct is also built in place, with call .ctor or initobj. A class calls the .ctor of its base with call.
+    // A struct is also built in place, with call .ctor or initobj. A class calls the .ctor of its base with call. A
+    // with expression calls the copy method of the record.
     private static bool CreatesARunAgainRequest(Instruction instruction) => instruction switch
     {
+        { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "<Clone>$" } clone }
+            => RunAgainRequest(clone.DeclaringType) is not null,
         { OpCode.Code: Code.Newobj, Operand: MethodReference constructor }
             => RunAgainRequest(constructor.DeclaringType) is not null,
         { OpCode.Code: Code.Call, Operand: MethodReference { Name: ".ctor" } constructor }
@@ -341,6 +469,83 @@ public sealed partial class BoundaryScanner(
             : Type.GetType($"{type.GetElementType().FullName.Replace('/', '+')}, {assemblyName}");
         return reflected is not null && typeof(IRunsAgainWhenRaced).IsAssignableFrom(reflected) ? reflected : null;
     }
+
+    private HashSet<string> PermissionChecks()
+    {
+        var checks = new HashSet<string>(StringComparer.Ordinal);
+        var methods = AllTypes().SelectMany(t => t.Methods).Where(m => m.HasBody && !m.IsConstructor).ToList();
+        for (var added = true; added;)
+        {
+            added = false;
+            foreach (var method in methods.Where(m => !checks.Contains(m.FullName)))
+                if (BodyOf(method).Any(i => CallsAny(i, checks)))
+                    added |= checks.Add(method.FullName);
+        }
+        return checks;
+    }
+
+    private static bool CallsAny(Instruction instruction, HashSet<string> checks)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
+           && (method.Name.StartsWith("Require", StringComparison.Ordinal)
+                   && PermissionCheckTypes.Contains(method.DeclaringType.GetElementType().FullName)
+               || checks.Contains(method.GetElementMethod().FullName));
+
+    private static bool ReadsADbSet(Instruction instruction)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
+           && IsContext(method.DeclaringType)
+           && (method.Name == "Set" || method.Name.StartsWith("get_", StringComparison.Ordinal)
+               && method.ReturnType is GenericInstanceType { ElementType.FullName: "Microsoft.EntityFrameworkCore.DbSet`1" });
+
+    private static bool IsContext(TypeReference type)
+    {
+        for (var current = type.Resolve(); current is not null; current = current.BaseType?.Resolve())
+            if (current.FullName == "Microsoft.EntityFrameworkCore.DbContext")
+                return true;
+        return false;
+    }
+
+    private static bool IsRequestHandler(TypeDefinition type)
+        => type is { IsClass: true, IsAbstract: false }
+           && type.Interfaces.Any(i => i.InterfaceType.GetElementType().FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal));
+
+    private static Mono.Collections.Generic.Collection<Instruction> BodyOf(MethodDefinition method)
+    {
+        var machine = method.CustomAttributes
+            .FirstOrDefault(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.AsyncStateMachineAttribute")
+            ?.ConstructorArguments[0].Value as TypeReference;
+        var body = machine?.Resolve()?.Methods.FirstOrDefault(m => m.Name == "MoveNext") ?? method;
+        return body.HasBody ? body.Body.Instructions : [];
+    }
+
+    private static TypeReference? CreatedType(Instruction instruction) => instruction switch
+    {
+        { OpCode.Code: Code.Newobj, Operand: MethodReference constructor } => constructor.DeclaringType,
+        { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "<Clone>$" } clone } => clone.DeclaringType,
+        { OpCode.Code: Code.Initobj, Operand: TypeReference type } => type,
+        _ => null,
+    };
+
+    private IEnumerable<TypeDefinition> RequestHandlers() => AllTypes().Where(IsRequestHandler);
+
+    private static IEnumerable<TypeReference> HandledRequests(TypeDefinition handler)
+        => handler.Interfaces
+            .Select(i => i.InterfaceType)
+            .OfType<GenericInstanceType>()
+            .Where(i => i.ElementType.FullName.StartsWith("MediatR.IRequestHandler`", StringComparison.Ordinal))
+            .Select(i => i.GenericArguments[0]);
+
+    private static int CallSites(TypeDefinition type, Func<Instruction, bool> matches)
+        => type.Methods.Where(m => m.HasBody).Sum(m => m.Body.Instructions.Count(matches))
+           + type.NestedTypes.Sum(nested => CallSites(nested, matches));
+
+    private static bool IsSave(Instruction instruction)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference { Name: "SaveChanges" or "SaveChangesAsync" } method }
+           && IsContext(method.DeclaringType);
+
+    private static bool TakesARootLock(Instruction instruction)
+        => instruction is { OpCode.Code: Code.Call or Code.Callvirt, Operand: MethodReference method }
+           && method.Name.StartsWith("Run", StringComparison.Ordinal)
+           && method.DeclaringType.FullName == "FullstackTemplate.Server.Databases.RootLock";
 
     private bool IsSharedPlumbing(TypeDefinition outer)
         => outer.Namespace == _sharedPlumbing || outer.Namespace.StartsWith(_sharedPlumbing + ".", StringComparison.Ordinal);

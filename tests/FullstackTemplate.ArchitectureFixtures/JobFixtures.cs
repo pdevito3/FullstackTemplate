@@ -20,6 +20,10 @@ public sealed class CleanJobHandler(JobScope scope, IEmailSender email) : JobHan
 [Job("fixture-email")]
 public sealed record JobWithEmail(string TenantId, string Email) : ITenantJob;
 
+// Personal data in a string whose name ends in Key, which only an ObjectKey may hold
+[Job("fixture-email-key")]
+public sealed record JobWithEmailKey(string TenantId, string CustomerEmailKey) : ITenantJob;
+
 // Not sealed
 [Job("fixture-unsealed")]
 public record UnsealedJob(string TenantId) : ITenantJob;

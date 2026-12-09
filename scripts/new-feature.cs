@@ -145,7 +145,7 @@ internal sealed record Spec(Names Names, IReadOnlyList<Field> Fields, Entrypoint
     public string ParentGraphStep => Parent is { } p ? $".Add{p.Entity}(out _)" : "";
 
     private static readonly HashSet<string> Reserved = new(StringComparer.Ordinal)
-        { "Id", "TenantId", "Version", "LastModifiedOn", "IsDeleted", "DomainEvents", "IdPrefix", "Create", "Update", "Delete" };
+        { "Id", "TenantId", "Version", "LastModifiedOn", "IsDeleted", "DomainEvents", "IdPrefix", "Create", "Update", "Delete", "AllowedActions" };
 
     private const string Usage = """
         Usage: dotnet run scripts/new-feature.cs -- <Entity> --fields "<Name:kind>, ..." [options]
@@ -250,8 +250,8 @@ internal sealed record Spec(Names Names, IReadOnlyList<Field> Fields, Entrypoint
     // The variables of the code that the script writes, in the scopes where the variable of the parent goes
     private static readonly HashSet<string> LocalNames = new(StringComparer.Ordinal)
     {
-        "act", "add", "added", "admin", "ct", "delete", "dto", "graph", "loaded", "member", "parentId", "pause",
-        "refusal", "request", "rival", "seed", "services", "tenant", "tenantExists", "tenantId", "testingServiceScope",
+        "act", "add", "added", "admin", "caller", "ct", "delete", "dto", "graph", "listed", "loaded", "member", "parentId", "pause",
+        "refusal", "request", "rival", "row", "seed", "services", "tenant", "tenantExists", "tenantId", "testingServiceScope",
         "underTest", "update", "user",
     };
 
@@ -403,6 +403,7 @@ internal sealed record Plan(IReadOnlyList<FileWrite> Files, IReadOnlyList<Insert
 
         var server = n.Folder;
         Add(n.EntityFile, Templates.Entity(spec));
+        Add($"{server}/{n.Entity}Action.cs", Templates.Action(spec));
         Add($"{server}/DomainEvents/{n.Entity}Created.cs", Templates.Event(spec, "Created"));
         Add($"{server}/DomainEvents/{n.Entity}Updated.cs", Templates.Event(spec, "Updated"));
         Add($"{server}/Models/{n.Entity}ForCreation.cs", Templates.ForCreation(spec));
@@ -458,6 +459,7 @@ internal sealed record Plan(IReadOnlyList<FileWrite> Files, IReadOnlyList<Insert
         Add($"{helpers}/Fakes/{n.Plural}/Fake{n.Entity}ForCreationDto.cs", Templates.FakeForCreationDto(spec));
 
         Add($"tests/{n.App}.UnitTests/Domain/{n.Plural}/{n.Entity}Tests.cs", Templates.UnitTests(spec));
+        Add($"tests/{n.App}.UnitTests/Domain/{n.Plural}/{n.Entity}ActionTests.cs", Templates.ActionTests(spec));
         var integration = $"tests/{n.App}.IntegrationTests/FeatureTests/{n.Plural}";
         Add($"{integration}/{n.Entity}CommandTests.cs", Templates.CommandTests(spec));
         Add($"{integration}/{n.Entity}ListQueryTests.cs", Templates.ListQueryTests(spec));
@@ -1130,8 +1132,72 @@ internal static class Templates
             public string Id { get; init; } = default!;
         {{Block(s.Fields.Select(ModelProperty), 4)}}
             public uint Version { get; init; }
+
+            /// <summary>The actions that the caller can send for this {{s.Names.Words}} now. A button in the SPA reads this list.</summary>
+            [NamesOf<{{s.Names.Entity}}Action>]
+            public IReadOnlyList<string> AllowedActions { get; init; } = [];
         }
         """;
+
+    /// <summary>
+    /// The action table of the entity. No rule of an action reads the record, so the table reads only the caller, as
+    /// <c>AgentAction</c> does (docs/backend/domain-entities.md#allowed-actions).
+    /// </summary>
+    public static string Action(Spec s)
+    {
+        var n = s.Names;
+        var e = n.Entity;
+        return $$"""
+            namespace {{n.Ns}};
+
+            using Ardalis.SmartEnum;
+            using Exceptions;
+            using Users;
+
+            /// <summary>
+            /// A command that a caller can send for {{n.A}} {{n.Words}} record. Each action names the permissions that it needs, so
+            /// <see cref="AllowedFor"/> and <see cref="GuardCaller"/> read one table and cannot disagree. Each member reads the
+            /// {{n.WordsPlural}} of the own tenant, so an action needs no read permission.
+            /// </summary>
+            public partial class {{e}}Action : ValueObject, IFixedNames
+            {
+                private readonly {{e}}ActionEnum _action;
+
+                private {{e}}Action({{e}}ActionEnum action) => _action = action;
+
+                public string Value => _action.Name;
+
+                public override string ToString() => Value;
+
+                public static List<string> ListNames() => {{e}}ActionEnum.List.OrderBy(x => x.Value).Select(x => x.Name).ToList();
+
+                public static {{e}}Action Update() => new({{e}}ActionEnum.Update);
+                public static {{e}}Action Delete() => new({{e}}ActionEnum.Delete);
+
+                /// <summary>Call it before the load, so a caller without the permission gets a 403 for any ID.</summary>
+                /// <exception cref="ForbiddenAccessException">The caller lacks a permission. The message names the first one.</exception>
+                public void GuardCaller(Caller caller) => caller.Require(_action.Needs);
+
+                internal static IReadOnlyList<{{e}}Action> AllowedFor(Caller caller)
+                    => {{e}}ActionEnum.List
+                        .OrderBy(action => action.Value)
+                        .Where(action => action.Needs.All(caller.Has))
+                        .Select(action => new {{e}}Action(action))
+                        .ToList();
+
+                private sealed class {{e}}ActionEnum : SmartEnum<{{e}}ActionEnum>
+                {
+                    public static readonly {{e}}ActionEnum Update = new(nameof(Update), 0, [Permission.{{n.Permission}}()]);
+
+                    public static readonly {{e}}ActionEnum Delete = new(nameof(Delete), 1, [Permission.{{n.Permission}}()]);
+
+                    private {{e}}ActionEnum(string name, int value, Permission[] needs) : base(name, value) => Needs = needs;
+
+                    public Permission[] Needs { get; }
+                }
+            }
+            """;
+    }
 
     private static string RequestProperty(Spec s, Field f)
     {
@@ -1242,25 +1308,42 @@ internal static class Templates
 
                 private static string MapTimeZone(TimeZoneId timeZone) => timeZone.Value;
             """ : "";
+        var rows = Naming.Identifier(Naming.Camel(s.Names.Plural));
         return $$"""
             namespace {{s.Names.Ns}}.Mappings;
 
-            {{Usings(["Dtos", "Models", "Riok.Mapperly.Abstractions", s.HasZone ? "TimeZones" : null])}}
+            {{Usings(["Dtos", "Models", "Riok.Mapperly.Abstractions", s.HasZone ? "TimeZones" : null, "Users"])}}
 
             [Mapper]
             public static partial class {{e}}Mapper
             {
+                /// <summary>The DTO with the actions that <paramref name="caller"/> can send for the {{s.Names.Words}}.</summary>
+                public static {{e}}Dto To{{e}}Dto(this {{e}} {{v}}, Caller caller)
+                    => {{v}}.To{{e}}DtoWithoutActions() with { AllowedActions = NamesOf({{e}}Action.AllowedFor(caller)) };
+
+                /// <summary>Gives each row of a list the actions that <paramref name="caller"/> can send for it.</summary>
+                public static void AddAllowedActions(this List<{{e}}Dto> {{rows}}, Caller caller)
+                {
+                    var allowedActions = NamesOf({{e}}Action.AllowedFor(caller));
+                    for (var i = 0; i < {{rows}}.Count; i++)
+                        {{rows}}[i] = {{rows}}[i] with { AllowedActions = allowedActions };
+                }
+
+                // It takes the configuration of To{{e}}DtoWithoutActions.
+                public static partial IQueryable<{{e}}Dto> To{{e}}DtoWithoutActionsQueryable(this IQueryable<{{e}}> queryable);
+
+            {{Block([toCreation], 4)}}
+
+                public static partial {{e}}ForUpdate To{{e}}ForUpdate(this {{e}}ForUpdateDto dto);
+
                 [MapperIgnoreSource(nameof({{e}}.TenantId))]
                 [MapperIgnoreSource(nameof({{e}}.LastModifiedOn))]
                 [MapperIgnoreSource(nameof({{e}}.IsDeleted))]
                 [MapperIgnoreSource(nameof({{e}}.DomainEvents))]
-                public static partial {{e}}Dto To{{e}}Dto(this {{e}} {{v}});
+                [MapperIgnoreTarget(nameof({{e}}Dto.AllowedActions))]
+                private static partial {{e}}Dto To{{e}}DtoWithoutActions(this {{e}} {{v}});
 
-                public static partial IQueryable<{{e}}Dto> To{{e}}DtoQueryable(this IQueryable<{{e}}> queryable);
-
-            {{Block([toCreation], 4)}}
-
-                public static partial {{e}}ForUpdate To{{e}}ForUpdate(this {{e}}ForUpdateDto dto);{{zone}}
+                private static List<string> NamesOf(IEnumerable<{{e}}Action> actions) => actions.Select(a => a.Value).ToList();{{zone}}
             }
             """;
     }
@@ -1366,7 +1449,10 @@ internal static class Templates
         {
             body.Add($"var {v} = {n.Entity}.Create(request.Dto.To{n.Entity}ForCreation(tenantId));");
         }
-        start.Add($"await permissionGuard.RequireAsync(Permission.{n.Permission}(), cancellationToken);");
+        start.AddRange([
+            "var caller = await permissionGuard.GetCallerAsync(cancellationToken);",
+            $"caller.Require(Permission.{n.Permission}());",
+        ]);
         body.AddRange([
             $"""Activity.Current?.SetTag("app.{n.Snake}_id", {v}.Id);""",
             "",
@@ -1412,7 +1498,7 @@ internal static class Templates
 
                         _logger.Here().Information("Added {{n.Words}} {{{n.Entity}}Id}", added.Id);
 
-                        return added.To{{n.Entity}}Dto();
+                        return added.To{{n.Entity}}Dto(caller);
                     }
                 }
             }
@@ -1430,21 +1516,25 @@ internal static class Templates
             using Dtos;
             using Mappings;
             using MediatR;
+            using Users;
 
             public static class Get{{n.Entity}}
             {
                 public sealed record Query(string Id) : IRequest<{{n.Entity}}Dto>;
 
-                public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Query, {{n.Entity}}Dto>
+                public sealed class Handler(AppDbContext dbContext, IPermissionGuard permissionGuard)
+                    : IRequestHandler<Query, {{n.Entity}}Dto>
                 {
                     public async Task<{{n.Entity}}Dto> Handle(Query request, CancellationToken cancellationToken)
                     {
                         Activity.Current?.SetTag("app.{{n.Snake}}_id", request.Id);
 
+                        var caller = await permissionGuard.GetCallerAsync(cancellationToken);
+
                         var {{n.Var}} = await dbContext.{{n.Plural}}
                             .TagWithOperationCallSite("{{n.SnakePlural}}.get_by_id")
                             .GetById(request.Id, cancellationToken);
-                        return {{n.Var}}.To{{n.Entity}}Dto();
+                        return {{n.Var}}.To{{n.Entity}}Dto(caller);
                     }
                 }
             }
@@ -1454,6 +1544,7 @@ internal static class Templates
     public static string ListFeature(Spec s)
     {
         var n = s.Names;
+        var rows = Naming.Identifier(Naming.Camel(n.Plural));
         return $$"""
             namespace {{n.Ns}}.Features;
 
@@ -1463,21 +1554,25 @@ internal static class Templates
             using MediatR;
             using Microsoft.EntityFrameworkCore;
             using Resources;
+            using Users;
 
             public static class Get{{n.Entity}}List
             {
                 public sealed record Query({{n.Entity}}ParametersDto Parameters) : IRequest<PagedList<{{n.Entity}}Dto>>;
 
-                public sealed class Handler(AppDbContext dbContext) : IRequestHandler<Query, PagedList<{{n.Entity}}Dto>>
+                public sealed class Handler(AppDbContext dbContext, IPermissionGuard permissionGuard)
+                    : IRequestHandler<Query, PagedList<{{n.Entity}}Dto>>
                 {
                     public async Task<PagedList<{{n.Entity}}Dto>> Handle(Query request, CancellationToken cancellationToken)
                     {
+                        var caller = await permissionGuard.GetCallerAsync(cancellationToken);
+
                         var queryKitConfig = new CustomQueryKitConfiguration();
 
                         var query = dbContext.{{n.Plural}}
                             .TagWithOperationCallSite("{{n.SnakePlural}}.list")
                             .AsNoTracking()
-                            .To{{n.Entity}}DtoQueryable();
+                            .To{{n.Entity}}DtoWithoutActionsQueryable();
 
                         if (!string.IsNullOrWhiteSpace(request.Parameters.Filters))
                             query = query.ApplyFilters(request.Parameters.Filters, queryKitConfig);
@@ -1486,11 +1581,13 @@ internal static class Templates
                             ? query.OrderBy(x => x.{{s.Title.Name}}).ThenBy(x => x.Id)
                             : query.ApplySortOrder(request.Parameters.SortOrder, queryKitConfig).ThenBy(x => x.Id);
 
-                        return await PagedList.CreateAsync(
+                        var {{rows}} = await PagedList.CreateAsync(
                             query,
                             request.Parameters.PageNumber,
                             request.Parameters.PageSize,
                             cancellationToken);
+                        {{rows}}.AddAllowedActions(caller);
+                        return {{rows}};
                     }
                 }
             }
@@ -1525,7 +1622,8 @@ internal static class Templates
                     {
                         Activity.Current?.SetTag("app.{{n.Snake}}_id", request.Id);
 
-                        await permissionGuard.RequireAsync(Permission.{{n.Permission}}(), cancellationToken);
+                        var caller = await permissionGuard.GetCallerAsync(cancellationToken);
+                        {{n.Entity}}Action.Update().GuardCaller(caller);
 
                         var {{n.Var}} = await dbContext.{{n.Plural}}
                             .TagWithOperationCallSite("{{n.SnakePlural}}.update.load")
@@ -1539,7 +1637,7 @@ internal static class Templates
                         if (changes)
                             _logger.Here().Information("Updated {{n.Words}} {{{n.Entity}}Id}", {{n.Var}}.Id);
 
-                        return {{n.Var}}.To{{n.Entity}}Dto();
+                        return {{n.Var}}.To{{n.Entity}}Dto(caller);
                     }
                 }
             }
@@ -1571,7 +1669,8 @@ internal static class Templates
                     {
                         Activity.Current?.SetTag("app.{{n.Snake}}_id", request.Id);
 
-                        await permissionGuard.RequireAsync(Permission.{{n.Permission}}(), cancellationToken);
+                        var caller = await permissionGuard.GetCallerAsync(cancellationToken);
+                        {{n.Entity}}Action.Delete().GuardCaller(caller);
 
                         var {{n.Var}} = await dbContext.{{n.Plural}}
                             .TagWithOperationCallSite("{{n.SnakePlural}}.delete.load")
@@ -2498,6 +2597,145 @@ internal static class Templates
             """;
     }
 
+    public static string ActionTests(Spec s)
+    {
+        var n = s.Names;
+        var (e, v) = (n.Entity, n.Var);
+        var usings = Usings([$"{n.Server}.Domain.{n.Plural}", $"{n.Server}.Domain.{n.Plural}.Mappings",
+            $"{n.Server}.Domain.Users", $"{n.Server}.Exceptions", $"{n.App}.SharedTestHelpers.EntityGraphs",
+            s.Parent?.BlueprintNamespace, "Shouldly"]);
+        return $$"""
+            namespace {{n.App}}.UnitTests.Domain.{{n.Plural}};
+
+            {{usings}}
+
+            public class {{e}}ActionTests
+            {
+                private const string UserDenial = "You cannot {{n.PermissionWords}}. Ask a tenant admin for access.";
+                private const string AgentDenial = "This agent has no grant to {{n.PermissionWords}}. A tenant admin can grant it.";
+
+                private static readonly {{e}}Action[] Actions = [{{e}}Action.Update(), {{e}}Action.Delete()];
+
+                private static Caller.Member MemberWith(params Permission[] permissions) => new("usr_caller", permissions);
+
+                private static Caller.DelegatedAgent AgentWithout{{n.Permission}}()
+                    => new("clinic-assistant", Permission.GetAll(), Permission.GetAll().Where(p => !p.Equals(Permission.{{n.Permission}}())));
+
+                private static readonly Caller[] Callers =
+                [
+                    Caller.AllTenantsManager.Instance,
+                    new Caller.Outsider(OutsiderKind.Anonymous),
+                    MemberWith(),
+                    MemberWith(Permission.{{n.Permission}}()),
+                    MemberWith([.. Permission.GetAll()]),
+                    AgentWithout{{n.Permission}}(),
+                ];
+
+                public static IEnumerable<Func<({{e}}Action Action, Caller Caller, string? Denial)>> Cases()
+                {
+                    foreach (var action in Actions)
+                    {
+                        yield return () => (action, MemberWith(), UserDenial);
+                        yield return () => (action, MemberWith(Permission.{{n.Permission}}()), null);
+                        yield return () => (action, new Caller.Outsider(OutsiderKind.Anonymous), "Sign in to do this.");
+                        yield return () => (action, AgentWithout{{n.Permission}}(), AgentDenial);
+                    }
+                }
+
+                [Test]
+                [MethodDataSource(nameof(Cases))]
+                public void an_action_is_allowed_only_when_its_guard_passes({{e}}Action action, Caller caller, string? denial)
+                {
+                    // Arrange
+                    var {{v}} = New{{e}}();
+
+                    // Act
+                    var allowedActions = {{v}}.To{{e}}Dto(caller).AllowedActions;
+                    var act = () => action.GuardCaller(caller);
+
+                    // Assert
+                    if (denial is null)
+                    {
+                        act.ShouldNotThrow();
+                        allowedActions.ShouldContain(action.Value);
+                    }
+                    else
+                    {
+                        act.ShouldThrow<ForbiddenAccessException>().Message.ShouldBe(denial);
+                        allowedActions.ShouldNotContain(action.Value);
+                    }
+                }
+
+                [Test]
+                public void the_list_and_the_guards_agree_for_each_caller_and_action()
+                {
+                    // Arrange
+                    var {{v}} = New{{e}}();
+
+                    foreach (var caller in Callers)
+                    {
+                        // Act
+                        var allowedActions = {{v}}.To{{e}}Dto(caller).AllowedActions;
+
+                        // Assert
+                        foreach (var action in Actions)
+                            allowedActions.Contains(action.Value).ShouldBe(Passes(() => action.GuardCaller(caller)), $"{action} for {caller}");
+                    }
+                }
+
+                [Test]
+                public void a_row_of_the_list_query_gets_the_actions_of_the_record()
+                {
+                    // Arrange
+                    var {{v}} = New{{e}}();
+
+                    foreach (var caller in Callers)
+                    {
+                        var rows = new[] { {{v}} }.AsQueryable().To{{e}}DtoWithoutActionsQueryable().ToList();
+
+                        // Act
+                        rows.AddAllowedActions(caller);
+
+                        // Assert
+                        rows.Single().AllowedActions.ShouldBe({{v}}.To{{e}}Dto(caller).AllowedActions, $"for {caller}");
+                    }
+                }
+
+                [Test]
+                public void the_list_keeps_the_order_of_the_table()
+                {
+                    // Arrange
+                    var {{v}} = New{{e}}();
+
+                    // Act
+                    var allowedActions = {{v}}.To{{e}}Dto(Caller.AllTenantsManager.Instance).AllowedActions;
+
+                    // Assert
+                    allowedActions.ShouldBe(["Update", "Delete"]);
+                }
+
+                private static {{e}} New{{e}}()
+                {
+                    TestGraph.Start(out _){{s.ParentGraphStep}}.Add{{e}}(out var {{v}});
+                    return {{v}};
+                }
+
+                private static bool Passes(Action act)
+                {
+                    try
+                    {
+                        act();
+                        return true;
+                    }
+                    catch (ForbiddenAccessException)
+                    {
+                        return false;
+                    }
+                }
+            }
+            """;
+    }
+
     private static string ForUpdateDtoHelper(Spec s, string indentName = "loaded")
     {
         var copy = CopyForUpdate(s, indentName);
@@ -2584,7 +2822,26 @@ internal static class Templates
                 }
 
                 [Test]
-                public async Task a_member_without_{{n.PermissionName}}_cannot_add_update_or_delete()
+                public async Task a_member_with_{{n.PermissionName}}_gets_the_update_and_the_delete_on_the_record_and_on_the_list()
+                {
+                    // Arrange
+                    var testingServiceScope = new TestingServiceScope();{{parentArrange}}
+
+                    // Act
+                    var added = await testingServiceScope.SendAsync(new Add{{e}}.Command({{fake}}.Generate()));
+                    var loaded = await testingServiceScope.SendAsync(new Get{{e}}.Query(added.Id));
+                    var listed = await testingServiceScope.SendAsync(new Get{{e}}List.Query({{e}}ParametersDto.From(null, null, null, null)));
+
+                    // Assert
+                    added.AllowedActions.ShouldBe(["Update", "Delete"]);
+                    loaded.AllowedActions.ShouldBe(["Update", "Delete"]);
+                    listed.ShouldNotBeEmpty();
+                    foreach (var row in listed)
+                        row.AllowedActions.ShouldBe(["Update", "Delete"]);
+                }
+
+                [Test]
+                public async Task a_member_without_{{n.PermissionName}}_cannot_add_update_or_delete_and_gets_no_action()
                 {
                     // Arrange
                     var testingServiceScope = new TestingServiceScope();
@@ -2599,8 +2856,13 @@ internal static class Templates
                     var add = () => testingServiceScope.SendAsync(new Add{{e}}.Command({{fake}}.Generate()));
                     var update = () => testingServiceScope.SendAsync(new Update{{e}}.Command({{v}}.Id, ForUpdate(loaded)));
                     var delete = () => testingServiceScope.SendAsync(new Delete{{e}}.Command({{v}}.Id));
+                    var listed = await testingServiceScope.SendAsync(new Get{{e}}List.Query({{e}}ParametersDto.From(null, null, null, null)));
 
                     // Assert
+                    loaded.AllowedActions.ShouldBeEmpty();
+                    listed.ShouldNotBeEmpty();
+                    foreach (var row in listed)
+                        row.AllowedActions.ShouldBeEmpty();
                     const string refusal = "You cannot {{n.PermissionWords}}. Ask a tenant admin for access.";
                     (await add.ShouldThrowAsync<ForbiddenAccessException>()).Message.ShouldBe(refusal);
                     (await update.ShouldThrowAsync<ForbiddenAccessException>()).Message.ShouldBe(refusal);
@@ -2937,14 +3199,17 @@ internal static class Templates
                     var read = await FactoryClient.GetRequestAsync($"{Route}/{created.Id}");
 
                     // Assert
+                    created.AllowedActions.ShouldBe(["Update", "Delete"]);
                     updated.StatusCode.ShouldBe(HttpStatusCode.OK);
-                    (await updated.Content.ReadFromJsonAsync<{{e}}Dto>()).ShouldNotBeNull().{{t}}.ShouldBe("Changed");
+                    var changed = (await updated.Content.ReadFromJsonAsync<{{e}}Dto>()).ShouldNotBeNull();
+                    changed.{{t}}.ShouldBe("Changed");
+                    changed.AllowedActions.ShouldBe(["Update", "Delete"]);
                     deleted.StatusCode.ShouldBe(HttpStatusCode.NoContent);
                     read.StatusCode.ShouldBe(HttpStatusCode.NotFound);
                 }
 
                 [Test]
-                public async Task a_member_reads_and_lists_but_cannot_add()
+                public async Task a_member_reads_and_lists_with_no_action_but_cannot_add()
                 {
                     // Arrange
                     var {{v}} = await Add{{e}}AndSignInAsync("User");
@@ -2956,8 +3221,11 @@ internal static class Templates
 
                     // Assert
                     read.StatusCode.ShouldBe(HttpStatusCode.OK);
+                    (await read.Content.ReadFromJsonAsync<{{e}}Dto>()).ShouldNotBeNull().AllowedActions.ShouldBeEmpty();
                     list.StatusCode.ShouldBe(HttpStatusCode.OK);
-                    (await list.Content.ReadFromJsonAsync<List<{{e}}Dto>>()).ShouldNotBeNull().ShouldHaveSingleItem().Id.ShouldBe({{v}}.Id);
+                    var row = (await list.Content.ReadFromJsonAsync<List<{{e}}Dto>>()).ShouldNotBeNull().ShouldHaveSingleItem();
+                    row.Id.ShouldBe({{v}}.Id);
+                    row.AllowedActions.ShouldBeEmpty();
                     add.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
                 }
 

@@ -3,6 +3,7 @@ namespace FullstackTemplate.FunctionalTests.FunctionalTests.OpenApi;
 using System.Text.Json.Nodes;
 using FullstackTemplate.FunctionalTests.FunctionalTests.Access;
 using FullstackTemplate.Server.Domain;
+using FullstackTemplate.Server.Resources;
 using Shouldly;
 using static OpenApiDocumentTests;
 
@@ -90,6 +91,33 @@ public class OpenApiOperationContractTests
             .ToList();
 
         // Assert
+        gaps.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task each_command_that_runs_again_when_raced_declares_a_conflict()
+    {
+        // Arrange
+        var root = await LoadDocumentAsync();
+        // Reflection, a test: it reads the feature of each command that RaceRetryBehavior runs again. The operation of
+        // the feature has its name.
+        var racedFeatures = typeof(IRunsAgainWhenRaced).Assembly.GetTypes()
+            .Where(type => type.IsAssignableTo(typeof(IRunsAgainWhenRaced)) && type.DeclaringType is not null)
+            .Select(type => type.DeclaringType!.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        // Act
+        var raced = Operations(root)
+            .Where(o => racedFeatures.Contains(o.Operation["operationId"]?.GetValue<string>() ?? ""))
+            .ToList();
+        var gaps = raced
+            .Where(o => o.Operation["responses"]?["409"] is null)
+            .Select(o => $"{o.Name}: RaceRetryBehavior gives 409 when its command loses each race. Add "
+                + ".ProducesValidationProblem(StatusCodes.Status409Conflict) to the endpoint.")
+            .ToList();
+
+        // Assert
+        raced.ShouldNotBeEmpty();
         gaps.ShouldBeEmpty();
     }
 

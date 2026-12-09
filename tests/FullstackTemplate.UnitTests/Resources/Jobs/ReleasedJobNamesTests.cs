@@ -43,7 +43,7 @@ public class ReleasedJobNamesTests
         var gaps = removed.Order(StringComparer.Ordinal).ToList();
         var added = gaps.Count == 0 ? current.Except(released).Order(StringComparer.Ordinal).ToList() : [];
         if (ContractFreeze.WritesAdditions)
-            File.AppendAllLines(ContractFreeze.PathOf(JobNamesFile), added);
+            ContractFreeze.AppendToBaseline(JobNamesFile, added);
 
         // Assert
         current.ShouldNotBeEmpty();

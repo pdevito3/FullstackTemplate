@@ -3,6 +3,7 @@ namespace FullstackTemplate.UnitTests.Architecture;
 using System.Reflection;
 using BackWave.Jobs;
 using FullstackTemplate.ArchitectureFixtures;
+using FullstackTemplate.Server.Domain.Attachments;
 using FullstackTemplate.Server.Resources;
 using FullstackTemplate.Server.Resources.Email;
 using FullstackTemplate.Server.Resources.Jobs;
@@ -24,8 +25,8 @@ public class JobShapeTests
     {
         // Act & Assert
         PayloadValuesThatAreNotIds(Server).ShouldBeEmpty(
-            "Put the ID of the row in the job, and load the value in the handler. A payload holds IDs, keys built from " +
-            "IDs, numbers, flags, and enums, never personal data.");
+            "Put the ID of the row in the job, and load the value in the handler. A payload holds IDs, an ObjectKey, " +
+            "numbers, flags, and enums, never personal data.");
     }
 
     [Test]
@@ -57,7 +58,7 @@ public class JobShapeTests
     public void the_rules_find_each_kind_of_problem()
     {
         // Act & Assert
-        PayloadValuesThatAreNotIds(Fixtures).ShouldBe(["JobWithEmail.Email"]);
+        PayloadValuesThatAreNotIds(Fixtures).ShouldBe(["JobWithEmail.Email", "JobWithEmailKey.CustomerEmailKey"]);
         JobFaults(Fixtures).ShouldBe(
         [
             "FullstackTemplate.ArchitectureFixtures.Core.Jobs.JobOfBothKinds",
@@ -103,12 +104,13 @@ public class JobShapeTests
         return false;
     }
 
+    // An ObjectKey holds only the tenant, IDs, and fixed words, so its type proves what a string named Key cannot
     private static bool IsIdOrSmallValue(Type type, string name)
     {
-        if (type == typeof(Guid) || type == typeof(int) || type == typeof(long) || type == typeof(bool) || type.IsEnum)
+        if (type == typeof(Guid) || type == typeof(int) || type == typeof(long) || type == typeof(bool) || type.IsEnum
+            || type == typeof(ObjectKey))
             return true;
-        return type == typeof(string)
-            && (name.EndsWith("Id", StringComparison.Ordinal) || name.EndsWith("Key", StringComparison.Ordinal));
+        return type == typeof(string) && name.EndsWith("Id", StringComparison.Ordinal);
     }
 
     private static string[] Names(IEnumerable<Type> types)

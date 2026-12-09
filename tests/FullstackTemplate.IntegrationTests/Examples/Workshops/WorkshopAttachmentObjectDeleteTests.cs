@@ -2,6 +2,7 @@ namespace FullstackTemplate.IntegrationTests.Examples.Workshops;
 
 using BackWave.Storage;
 using FullstackTemplate.IntegrationTests.Jobs;
+using FullstackTemplate.Server.Domain.Attachments;
 using FullstackTemplate.Server.Domain.ObjectDeletes;
 using FullstackTemplate.Server.Domain.Users;
 using FullstackTemplate.Server.Examples.Workshops;
@@ -48,7 +49,7 @@ public class WorkshopAttachmentObjectDeleteTests : TestBase
         var row = await new TestingServiceScope().ExecuteDbContextAsync(db => db.Set<WorkshopAttachment>()
             .IgnoreQueryFilters().SingleAsync(a => a.Id == attachment.Id));
         row.IsDeleted.ShouldBeTrue("The row delete committed.");
-        queued.ShouldBe([new DeleteObject(tenant.Id, key)]);
+        queued.ShouldBe([new DeleteObject(tenant.Id, new ObjectKey(key))]);
         keysWhileDown.ShouldBe([key], "Storage was down, so the object stayed.");
         (await harness.JobAsync(jobId)).ShouldSatisfyAllConditions(
             j => j.State.ShouldBe(JobState.Succeeded),

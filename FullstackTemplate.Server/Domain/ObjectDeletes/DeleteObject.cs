@@ -13,11 +13,11 @@ using Serilog;
 public sealed record DeleteObject : ITenantJob
 {
     /// <exception cref="ArgumentException">The key is not under the prefix of the tenant.</exception>
-    public DeleteObject(string tenantId, string key)
+    public DeleteObject(string tenantId, ObjectKey key)
     {
         // A key of another tenant would let a job of this tenant delete an object of that tenant. BackWave reads a
         // stored job with this constructor too, so it quarantines a job with such a key and does not run it.
-        if (!ObjectDeletes.IsTenantId(tenantId) || key?.StartsWith(StoredFile.TenantPrefix(tenantId), StringComparison.Ordinal) != true)
+        if (!ObjectDeletes.IsTenantId(tenantId) || key?.TenantId != tenantId)
             throw new ArgumentException(
                 $"The key of an object delete of tenant {tenantId} must start with {StoredFile.TenantPrefix(tenantId)}.",
                 nameof(key));
@@ -28,7 +28,7 @@ public sealed record DeleteObject : ITenantJob
 
     public string TenantId { get; }
 
-    public string Key { get; }
+    public ObjectKey Key { get; }
 }
 
 /// <summary>
@@ -44,7 +44,7 @@ public sealed class DeleteObjectHandler(JobScope scope, ObjectStorage storage, I
     {
         await ObjectDeletes.InAttemptTimeAsync(options.Value.AttemptTimeout, async attempt =>
         {
-            await storage.DeleteAsync(job.Key, attempt);
+            await storage.DeleteAsync(job.Key.Value, attempt);
             return 1;
         }, cancellationToken);
         Logger.Here().Information("Deleted the object of a deleted attachment of tenant {TenantId}", job.TenantId);

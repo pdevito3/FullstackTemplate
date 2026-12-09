@@ -51,7 +51,7 @@ Read each result with the pstack `/statechart` skill, with `model/ObjectStorage.
 
 ## Does your change touch the verified code
 
-The coverage record. The sync commit is `50cf23ba` (#553): at that commit the model with `Cleanup = FALSE` and the sweep describes this code. `Cleanup = TRUE` stands for `DeleteObjectWithNoRowAsync` of `AttachmentStorage`, which the code had before `d4c3fef7`. Only `LateCommit.cfg` uses it.
+The coverage record. The sync commit is `4b88425d` (#560): at that commit the model with `Cleanup = FALSE` and the sweep describes this code. `Cleanup = TRUE` stands for `DeleteObjectWithNoRowAsync` of `AttachmentStorage`, which the code had before `d4c3fef7`. Only `LateCommit.cfg` uses it.
 
 | Model | Code |
 |---|---|
@@ -77,7 +77,7 @@ In the template, the handlers of the workshop example are `Examples/Workshops/Fe
 To see what changed in the covered code since the sync commit, add the folder of the add and delete handlers of each attachment entity of the app to this command:
 
 ```sh
-git log --oneline 50cf23ba..HEAD -- FullstackTemplate.Server/Domain/Attachments FullstackTemplate.Server/Domain/ObjectDeletes FullstackTemplate.Server/Databases/RootLock.cs FullstackTemplate.Server/Databases/AppDbContext.cs FullstackTemplate.Server/Databases/JobCommitHook.cs FullstackTemplate.Server/Databases/MigrationHostedService.cs FullstackTemplate.Server/Databases/EntityConfigurations/StoredFileMapping.cs FullstackTemplate.Server/Domain/Tenants/Features/DeleteTenant FullstackTemplate.Server/Resources/Storage FullstackTemplate.Server/Resources/Jobs Directory.Packages.props
+git log --oneline 4b88425d..HEAD -- FullstackTemplate.Server/Domain/Attachments FullstackTemplate.Server/Domain/ObjectDeletes FullstackTemplate.Server/Databases/RootLock.cs FullstackTemplate.Server/Databases/AppDbContext.cs FullstackTemplate.Server/Databases/JobCommitHook.cs FullstackTemplate.Server/Databases/MigrationHostedService.cs FullstackTemplate.Server/Databases/EntityConfigurations/StoredFileMapping.cs FullstackTemplate.Server/Domain/Tenants/Features/DeleteTenant FullstackTemplate.Server/Resources/Storage FullstackTemplate.Server/Resources/Jobs Directory.Packages.props
 ```
 
 <!-- example:start -->

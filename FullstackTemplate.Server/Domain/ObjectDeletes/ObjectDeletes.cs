@@ -25,7 +25,7 @@ public static class ObjectDeletes
             .. tenants.Select(tenantId => PendingJob.Of(new DeleteTenantObjects(tenantId))),
             .. deleted.OfType<IAttachment>()
                 .Where(a => !tenants.Contains(a.TenantId))
-                .Select(a => PendingJob.Of(new DeleteObject(a.TenantId, a.File.StorageKey))),
+                .Select(a => PendingJob.Of(new DeleteObject(a.TenantId, new ObjectKey(a.File.StorageKey)))),
         ];
     }
 

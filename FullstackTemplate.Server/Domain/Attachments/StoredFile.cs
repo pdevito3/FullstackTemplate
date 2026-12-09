@@ -46,7 +46,7 @@ public sealed partial class StoredFile : ValueObject
             throw new ArgumentException("A stored file needs its tenant.", nameof(tenantId));
         if (string.IsNullOrWhiteSpace(path))
             throw new ArgumentException("A stored file needs a path under its tenant.", nameof(path));
-        var storageKey = TenantPrefix(tenantId) + path;
+        var storageKey = new ObjectKey(TenantPrefix(tenantId) + path).Value;
         if (storageKey.Length > StorageKeyMaxLength)
             throw new ArgumentException($"A storage key has no more than {StorageKeyMaxLength} characters.", nameof(path));
 

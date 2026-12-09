@@ -64,7 +64,7 @@ internal static class ObjectDeleteRequestsDrain
         try
         {
             if (!request.IsPrefix)
-                return PendingJob.Of(new DeleteObject(request.TenantId, request.Key));
+                return PendingJob.Of(new DeleteObject(request.TenantId, new ObjectKey(request.Key)));
             return request.Key == StoredFile.TenantPrefix(request.TenantId)
                 ? PendingJob.Of(new DeleteTenantObjects(request.TenantId))
                 : null;

@@ -3,6 +3,7 @@ namespace FullstackTemplate.IntegrationTests.ObjectDeletes;
 using System.Text;
 using BackWave.Storage;
 using FullstackTemplate.IntegrationTests.Jobs;
+using FullstackTemplate.Server.Domain.Attachments;
 using FullstackTemplate.Server.Domain.ObjectDeletes;
 using FullstackTemplate.SharedTestHelpers.EntityGraphs;
 using Shouldly;
@@ -186,7 +187,7 @@ public class ObjectDeleteJobTests : TestBase
         await using var harness = Harness(storageUp);
         // A payload that no save writes, as a hand edit of the store or a bug can leave
         var payload = Encoding.UTF8.GetString(StoredJobs.RegistrationOf<DeleteObject>(storageUp)
-            .Serialize(new DeleteObject(tenantId, ownKey))).Replace(ownKey, otherKey, StringComparison.Ordinal);
+            .Serialize(new DeleteObject(tenantId, new ObjectKey(ownKey)))).Replace(ownKey, otherKey, StringComparison.Ordinal);
         var jobId = Guid.NewGuid();
         await harness.Store.EnqueueAsync(new NewJob(jobId, "delete-object", Encoding.UTF8.GetBytes(payload),
             ObjectDeleteOptions.Queue, harness.Now), harness.Now);

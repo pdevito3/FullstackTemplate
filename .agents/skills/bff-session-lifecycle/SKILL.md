@@ -72,19 +72,19 @@ Sync commit: `50cf23ba` (#553). The model describes these files at this commit:
 
 - `FullstackTemplate.Bff/Sessions/NewLogin.cs`: `EndExistingSessionAsync`, `RevokeRefreshTokenAsync`
 - `FullstackTemplate.Bff/Authentication/AuthExtensions.cs`: `OnRedirectToIdentityProvider` (the deadline of the login)
-- `FullstackTemplate.Bff/Sessions/LoginTimes.cs`: `CaptureDeadline`, `ThrowIfPastDeadline`
-- `FullstackTemplate.Bff/Sessions/IdpSessionLock.cs`: `TakeForLoginAsync`, `TakeForLogoutAsync`
-- `FullstackTemplate.Bff/Sessions/BffTicketStore.cs`: `StoreAsync`, `RetrieveAsync`, `RenewAsync`, `RenewExpiryAsync`, `RenewTokensAsync`, `RemoveAsync`
-- `FullstackTemplate.Bff/Sessions/EfBffSessionStore.cs`: `CreateAsync`, `GetAsync`, `RenewAsync`, `RenewExpiryAsync`, `DeleteAsync`, `FindBySessionIdAsync`, `FindBySubjectAsync`, `HasEndedAsync`, `DeleteEndedAsync`, `WriteAsync`
-- `FullstackTemplate.Bff/Sessions/BffSessionCleanupService.cs`: `CleanupAsync` (the read of `HasEndedAsync` and `HasExpiredAsync` with no lock, then the deletes)
-- `FullstackTemplate.Bff/Authentication/RefreshLock.cs`: `ExecuteWithConcurrencyControlAsync`, `WaitForRefreshAsync`, `RefreshInLockAsync`, `TryLockAsync`
+- `FullstackTemplate.Bff/Sessions/LoginTimes.cs`: `CaptureDeadline`, `ThrowIfPastDeadline`, `SetDeadline`, `DeadlineOf`, `DeadlineItem`, `Of`, `LatestDeadlineBefore`, `InstanceClockSkew`
+- `FullstackTemplate.Bff/Sessions/IdpSessionLock.cs`: `TakeForLoginAsync`, `TakeForLogoutAsync`, `TakeAsync`, `SubjectKey`, `SessionIdKey`, `IdleInTransactionLimit`
+- `FullstackTemplate.Bff/Sessions/BffTicketStore.cs`: `StoreAsync`, `RetrieveAsync`, `RenewAsync`, `RenewExpiryAsync`, `RenewTokensAsync`, `RemoveAsync`, `RevokeNewRefreshTokenAsync`, `WriteAttempts`, `TokensOf`
+- `FullstackTemplate.Bff/Sessions/EfBffSessionStore.cs`: `CreateAsync`, `GetAsync`, `RenewAsync`, `RenewExpiryAsync`, `DeleteAsync`, `FindBySessionIdAsync`, `FindBySubjectAsync`, `HasEndedAsync`, `DeleteEndedAsync`, `DeleteBatchAsync`, `WriteAsync`
+- `FullstackTemplate.Bff/Sessions/BffSessionCleanupService.cs`: `CleanupAsync` (the read of `HasEndedAsync` and `HasExpiredAsync` with no lock, then the deletes), `DeleteInBatchesAsync`, `BatchSize`
+- `FullstackTemplate.Bff/Authentication/RefreshLock.cs`: `ExecuteWithConcurrencyControlAsync`, `WaitForRefreshAsync`, `RefreshInLockAsync`, `TryLockAsync`, `LockIdOf`, `AddParameter`, `Outcome`, `EndsSession`
 - `FullstackTemplate.Bff/Authentication/RefreshTimeout.cs`, `RefreshTokenRevocation.cs`, `RefreshIdTokenValidation.cs` (only the revoke of a rejected response)
 - `FullstackTemplate.Bff/Proxy/ApiProxy.cs`: the token attach and its sign-out after a permanent failure
 - `FullstackTemplate.Bff/Logout/LogoutEndpoint.cs`: `HandleAsync`
-- `FullstackTemplate.Bff/BackChannel/BackChannelLogoutEndpoint.cs`: `HandleAsync`, `CommittedAsync`, `DeleteSessionsAsync`
+- `FullstackTemplate.Bff/BackChannel/BackChannelLogoutEndpoint.cs`: `HandleAsync`, `CommittedAsync`, `DeleteSessionsAsync`, `TransactionIdAsync`
 - `FullstackTemplate.Bff/BackChannel/LogoutTokenReplayCache.cs`: `TryAddAsync`, `EndsLoginAsync`, `HasExpiredAsync`, `DeleteExpiredAsync`
 - `FullstackTemplate.Bff/BackChannel/UsedLogoutToken.cs`: `Of`
-- `FullstackTemplate.Bff/Sessions/BffSessionExtensions.cs`: `AddBffSessions` (the retry of `25P03`)
+- `FullstackTemplate.Bff/Sessions/BffSessionExtensions.cs`: `AddBffSessions` (the retry of `25P03`), `IdleInTransactionSessionTimeout`
 
 To see if the model needs another look, run `git log --oneline 50cf23ba..HEAD -- <the files above>`. Move the sync commit forward only after you confirm that the model describes the code at the new commit. The `/maintain-formal-verification-skill` skill does this work.
 

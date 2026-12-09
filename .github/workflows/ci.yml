@@ -258,7 +258,11 @@ jobs:
         id: touched
         env:
           SINCE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'HEAD^1' }}
-        run: echo "checks=$(node scripts/check-model-sync.mjs --changed "$SINCE" | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+        # An assignment exits with the status of its command, so the step fails when the script fails. A $(...) in the
+        # echo would hide that status.
+        run: |
+          checks=$(node scripts/check-model-sync.mjs --changed "$SINCE")
+          echo "checks=$(echo $checks)" >> "$GITHUB_OUTPUT"
 
       - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
         if: steps.touched.outputs.checks != ''

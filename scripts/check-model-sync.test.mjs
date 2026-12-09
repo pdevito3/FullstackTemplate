@@ -359,6 +359,21 @@ describe('check-model-sync', () => {
     assert.match(result.stderr, /chore: make Acme\.Shop changes code that the object-storage-lifecycle model covers/)
   })
 
+  it('picks the check of each model on the first commit of a repo, which has no parent', () => {
+    const dir = join(scratch, `first-${repos++}`)
+    mkdirSync(dir)
+    const repo = makeRepo()
+    execFileSync('git', ['clone', '--quiet', repo.dir, dir])
+    execFileSync('git', ['checkout', '--quiet', '--orphan', 'first'], { cwd: dir })
+    execFileSync('git', ['-c', 'user.name=test', '-c', 'user.email=test@example.com', 'commit', '--quiet', '-m', 'first'], { cwd: dir })
+
+    const changed = spawnSync(process.execPath, [script, '--changed', 'HEAD^1'], { cwd: dir, encoding: 'utf8' })
+
+    assert.equal(changed.status, 0, changed.stderr)
+    assert.equal(changed.stdout.trim().split('\n').length, 3, changed.stdout)
+    assert.match(changed.stderr, /HEAD\^1 is not a commit/)
+  })
+
   it('fails in a shallow clone, where a sync commit can be missing for another reason', () => {
     const repo = makeRepo()
     repo.edit(appDbContextPath, 'Users => Set<User>();', 'Users => Set<User>();\n    public DbSet<Gizmo> Gizmos => Set<Gizmo>();')

@@ -10,7 +10,8 @@
 //   sync commit on the base or moves it to the merge commit after the merge.
 //   When the repo has no sync commit, as in an app that scripts/init.cs made, the script warns and skips the model.
 // node scripts/check-model-sync.mjs --changed <ref>
-//   Prints the check.sh of each model whose covered code or skill folder changed between <ref> and HEAD.
+//   Prints the check.sh of each model whose covered code or skill folder changed between <ref> and HEAD. When <ref> is
+//   not a commit, it prints the check.sh of each model.
 //
 // A change touches covered code when it changes a covered file that the coverage record names with no member, or when it
 // changes a member that the record names for that file. For example, "`AppDbContext.cs`: `PrepareWrite`" counts only a
@@ -363,9 +364,12 @@ const problems = []
 const coverages = models.map((model) => readCoverage(model, problems))
 
 if (option('--changed')) {
-  const from = git('merge-base', option('--changed'), 'HEAD').trim()
+  const ref = option('--changed')
+  // The first commit of a repo has no parent, so HEAD^1 is not a commit there. Then each model is checked.
+  const from = gitOk('rev-parse', '--verify', '--quiet', `${ref}^{commit}`) ? git('merge-base', ref, 'HEAD').trim() : undefined
+  if (!from) console.error(`${ref} is not a commit, so the check of each model runs.`)
   for (const coverage of coverages) {
-    if (!touches(from, 'HEAD', [coverage.folder]) && touchedFiles(from, 'HEAD', coverage).length === 0) continue
+    if (from && !touches(from, 'HEAD', [coverage.folder]) && touchedFiles(from, 'HEAD', coverage).length === 0) continue
     console.log([`${coverage.folder}/check.sh`, `${coverage.folder}/model/check.sh`].find((path) => existsSync(path)))
   }
 } else {

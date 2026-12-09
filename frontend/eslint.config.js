@@ -752,9 +752,9 @@ const searchParamRules = [{
   selector: ":matches(Property[key.name='validateSearch'], VariableDeclarator[id.name=/search(Schema|Params)$/i]) > CallExpression[callee.property.name='object'] > ObjectExpression.arguments:first-child > Property:not([value.callee.property.name='catch'][value.arguments.0.name='undefined'])",
   message: 'End each search param with .catch(undefined), so that a value that the contract refuses falls back to the default and the page still opens. Take the param schema from the contract, such as getUserListQueryPageNumberSchema.catch(undefined).',
 }]
-const contractRules = [
+export const contractRules = [
   {
-    selector: "JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > TemplateLiteral",
+    selector: "JSXAttribute[name.name=/^(to|href)$/] > JSXExpressionContainer > TemplateLiteral:not([quasis.0.value.raw=/^[a-z][a-z0-9+.-]*:/i])",
     message: 'Do not build the path as a string. TypeScript does not check it. Give the path of the route in `to` and its params in `params`: <Link to="/users/$id" params={{ id }}>.',
   },
   {

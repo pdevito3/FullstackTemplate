@@ -2,7 +2,7 @@ import { ESLint, Linter } from 'eslint'
 import tseslint from 'typescript-eslint'
 import { describe, expect, it } from 'vitest'
 import antiSlop from './tools/eslint/anti-slop/index.ts'
-import { antiSlopRules, armWaitFirstRule, codeToWordsRules, lateWaitMessage, noPageActionRule, serverStatePlugin, spaChecksPlugin, stringSelectorMessage } from './eslint.config.js'
+import { antiSlopRules, armWaitFirstRule, codeToWordsRules, contractRules, lateWaitMessage, noPageActionRule, permissionCheckRules, serverStatePlugin, spaChecksPlugin, stringSelectorMessage } from './eslint.config.js'
 
 const pageAction = "import type { Page } from '@playwright/test'\nexport const save = (page: Page) => page.click('#save')\n"
 
@@ -583,6 +583,29 @@ export function useQuad(value: number) {
       : `${comment}\n${effectCopy}`
 
     expect(await problemsOf(code)).toEqual(expect.arrayContaining([`warning: '${comment}'`, 'react-hooks/set-state-in-effect']))
+  })
+})
+
+const syntaxReports = (rule, rules, code) => new Linter({ configType: 'flat' })
+  .verify(code, [{
+    files: ['**/*.tsx'],
+    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { spa: spaChecksPlugin },
+    rules: { [`spa/${rule}`]: ['error', ...rules] },
+  }], 'src/plant.tsx')
+  .map((message) => message.line)
+
+describe('spa/contract-values', () => {
+  it('refuses a route path built as a string, and takes a URL with a scheme', () => {
+    const code = `export const links = (id: string, email: string, phone: string, site: string) => [
+  <a href={\`/users/\${id}\`}>User</a>,
+  <a href={\`mailto:\${email}\`}>Mail</a>,
+  <a href={\`tel:\${phone}\`}>Call</a>,
+  <a href={\`https://\${site}/help\`}>Help</a>,
+]
+`
+
+    expect(syntaxReports('contract-values', contractRules, code)).toEqual([2])
   })
 })
 

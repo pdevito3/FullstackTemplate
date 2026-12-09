@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { ESLint, Linter } from 'eslint'
 import tseslint from 'typescript-eslint'
 import { describe, expect, it } from 'vitest'
@@ -576,5 +577,45 @@ const b = 2
 `
 
     expect(disabledRules(code)).toEqual(['Do not turn off all rules'])
+  })
+
+  it('reports a guarded rule that an inline config turns off, and takes one that it turns on', () => {
+    const code = `/* eslint react-hooks/exhaustive-deps: "off", no-console: 0 */
+/* eslint anti-slop/no-object-parameters: 0 */
+/* eslint react-hooks/rules-of-hooks: ["off"] */
+// eslint-disable-next-line spa/no-guard-disable
+/* eslint react-hooks/rules-of-hooks: "error" */
+const a = 1
+`
+
+    expect(disabledRules(code)).toEqual([
+      'Do not turn off the rule react-hooks/exhaustive-deps',
+      'Do not turn off the rule anti-slop/no-object-parameters',
+      'Do not turn off the rule react-hooks/rules-of-hooks',
+      'Do not turn off the rule spa/no-guard-disable',
+    ])
+  })
+
+  it('finds no comment that turns off the guard itself, which the guard cannot report', () => {
+    const found = spawnSync('git', ['grep', '-l', '-E', 'eslint.*spa/no-guard-disable', '--', 'src', 'tests', 'e2e'], { cwd: import.meta.dirname, encoding: 'utf8' })
+
+    expect(found.stdout).toBe('')
+  })
+})
+
+describe('spa/kebab-case-file', () => {
+  const misnamed = (filename) => new Linter({ configType: 'flat' })
+    .verify('export const a = 1\n', [{ files: ['**/*.{ts,tsx}'], plugins: { spa: spaChecksPlugin }, rules: { 'spa/kebab-case-file': 'error' } }], filename)
+    .some((message) => message.ruleId === 'spa/kebab-case-file')
+
+  it('takes the file names of TanStack Router and refuses a name that is not kebab case', () => {
+    const routes = ['__root.tsx', '_layout.tsx', 'users/$id.tsx', 'venues/$venueId/rooms/$roomId.tsx', 'files/$.tsx', 'posts.$id.tsx', 'users/$id.edit.tsx', '(examples)/filter-demo.tsx', 'posts_.$id.tsx', '$id_.tsx', '-components.tsx', '{-$lang}.tsx', 'posts[.]json.tsx']
+
+    expect(routes.filter((name) => misnamed(`src/routes/${name}`))).toEqual([])
+    expect(['src/components/UserCard.tsx', 'src/routes/UserList.tsx', 'src/routes/$Id.tsx'].filter((name) => misnamed(name))).toEqual([
+      'src/components/UserCard.tsx',
+      'src/routes/UserList.tsx',
+      'src/routes/$Id.tsx',
+    ])
   })
 })

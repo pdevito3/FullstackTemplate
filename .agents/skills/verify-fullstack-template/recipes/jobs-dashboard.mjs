@@ -15,6 +15,9 @@ export default async ({ page, step, capture, expect, login, signIn, logout, stac
   await step('anonymous: /backwave goes to the login of the IdP, and the login comes back to the dashboard', async () => {
     await page.goto('/backwave', { waitUntil: 'commit' })
     await page.waitForURL((u) => u.origin !== new URL(stack.urls.web).origin, { waitUntil: 'domcontentloaded' })
+    if (stack.authProvider.toLowerCase() !== 'zerofactor') {
+      throw new Error(`The dashboard needs an operator, and ${stack.authProvider} has none. Use ZeroFactor.`)
+    }
     const live = page.waitForResponse(isLive)
     await signIn()
     await page.waitForURL((u) => u.origin === new URL(stack.urls.web).origin && u.pathname === '/backwave')

@@ -656,7 +656,7 @@ const toastCountRules = [{
 
 // docs/frontend/testing.md, sections "Locators, tasks, and specs", "Selectors", "Builders", and the login.
 const testSelectorRules = [{
-  selector: "CallExpression[callee.property.name='locator'] > :matches(Literal, TemplateLiteral).arguments:first-child:not([value=/^(\\[(data-[a-z-]+=\"[^\"]*\"|aria-current)\\])+$/])",
+  selector: "CallExpression[callee.property.name='locator'] > :matches(Literal.arguments:first-child:not([value=/^(\\[(data-[a-z-]+=\"[^\"]*\"|aria-current)\\])+$/]), TemplateLiteral.arguments:first-child:has(TemplateElement[value.raw=/(^|[\\s>+~,])[.#a-z]|xpath=|^\\u002F\\u002F/]))",
   message: 'Do not find an element by a CSS class, a tag, a tag chain, or an XPath. Find it by its role and name with getByRole, or by getByLabel. If the element has no role or name, give it one in the app. An attribute selector such as [data-slot="card-title"] or [aria-current] is the last choice.',
 }]
 const taskSelectorRules = [{
@@ -692,7 +692,8 @@ const barrelRules = [{
 }]
 const kebabCaseName = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*\.tsx?$/
 // TanStack Router reads a prefix of a route file: $ for a path param, _ for a pathless route, and __root for the root.
-const routeFileName = /^(\$|_{1,2})?[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*\.tsx?$/
+const routeSegment = '-?(\\$[a-z][a-zA-Z0-9]*_?|\\$|\\{-\\$[a-z][a-zA-Z0-9]*\\}|(\\$|_{1,2})?[a-z0-9]+(-[a-z0-9]+)*_?)(\\[\\.\\][a-z0-9]+)*'
+const routeFileName = new RegExp(`^${routeSegment}(\\.${routeSegment})*\\.tsx?$`)
 const kebabCaseFileRule = {
   meta: { type: 'problem', schema: [], messages: { name: 'Name the file in kebab case, such as `user-card.tsx`: lowercase words joined by a dash.' } },
   create(context) {
@@ -700,7 +701,7 @@ const kebabCaseFileRule = {
     const name = path.slice(path.lastIndexOf('/') + 1)
     return {
       Program(node) {
-        if (!(path.includes('/src/routes/') ? routeFileName : kebabCaseName).test(name))
+        if (!(/(^|\/)src\/routes\//.test(path) ? routeFileName : kebabCaseName).test(name))
           context.report({ node, loc: { line: 1, column: 0 }, messageId: 'name' })
       },
     }
@@ -794,7 +795,7 @@ const libraryImports = {
   ],
 }
 
-const guardedRules = /^(react-hooks|anti-slop)\//
+const guardedRules = /^(react-hooks\/|anti-slop\/|spa\/no-guard-disable$)/
 const noGuardDisableRule = {
   meta: {
     type: 'problem',
@@ -808,9 +809,12 @@ const noGuardDisableRule = {
       Program() {
         for (const comment of context.sourceCode.getAllComments()) {
           const directive = /^\s*eslint-disable(?:-next-line|-line)?(?:\s+([^]*?))?(?:\s+--[^]*)?\s*$/.exec(comment.value)
-          if (!directive)
+          const inlineConfig = /^\s*eslint\s+([^]*)$/.exec(comment.value)
+          const rules = directive
+            ? directive[1]?.split(',').map((rule) => rule.trim()).filter(Boolean) ?? []
+            : [...(inlineConfig?.[1].matchAll(/["']?([\w@/-]+)["']?\s*:\s*\[?\s*(["']?)(off|0)\2(?![\w])/g) ?? [])].map((match) => match[1])
+          if (!directive && rules.length === 0)
             continue
-          const rules = directive[1]?.split(',').map((rule) => rule.trim()).filter(Boolean) ?? []
           for (const rule of rules.length === 0 ? ['all rules'] : rules.filter((name) => guardedRules.test(name)))
             context.report({ loc: comment.loc, messageId: 'disable', data: { rule: rule === 'all rules' ? 'all rules' : `the rule ${rule}` } })
         }
@@ -837,7 +841,7 @@ const queryKitTextRules = [{
 
 // .agents/skills/frontend-feature/SKILL.md: a table has a name, and a page does not move the focus when it opens.
 const tableLabelRules = [{
-  selector: "JSXOpeningElement[name.name='Table']:not(:has(JSXAttribute[name.name=/^aria-label(ledby)?$/]))",
+  selector: "JSXOpeningElement[name.name='Table']:not(:has(JSXAttribute[name.name=/^aria-label(ledby)?$/], JSXSpreadAttribute))",
   message: 'Give the table a name with aria-label, such as <Table aria-label="Users">. A screen reader reads the name when the user moves to the table.',
 }]
 const autoFocusRules = [{

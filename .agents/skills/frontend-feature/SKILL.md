@@ -167,6 +167,7 @@ const handleLoadLatest = async () => {
   if (loaded) serverErrors.clear()
 }
 
+// refetchError is a prop: `room.isRefetchError ? room.error : null` from the page
 const firstInTheForm = refetchError !== null && serverErrors.problem?.kind !== 'stale' && !form.formState.isSubmitting && (
   <QueryError title="The latest room did not load." error={refetchError} isRetrying={latest.isLoading} onRetry={handleLoadLatest} />
 )

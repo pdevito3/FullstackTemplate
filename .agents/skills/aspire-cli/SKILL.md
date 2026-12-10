@@ -27,21 +27,20 @@ For a Playwright run against an isolated stack, set `BASE_URL` to the `webfronte
 
 ## Start
 
-1. Select the run mode. In a git worktree, always use `--isolated`. In the main checkout, use `--isolated` when another stack runs at the same time.
-2. Start the stack in the background from the checkout root:
+1. Start the stack in the background from the checkout root:
 
    ```bash
    dotnet aspire start --isolated --non-interactive --apphost FullstackTemplate.AppHost
    ```
 
-3. Wait for the server and the BFF. The BFF can be healthy before the server is.
+2. Wait for the server and the BFF. The BFF can be healthy before the server is.
 
    ```bash
    dotnet aspire wait server --apphost FullstackTemplate.AppHost
    dotnet aspire wait bff --apphost FullstackTemplate.AppHost
    ```
 
-4. Get the URLs. The app URL is the `webfrontend` URL. The dashboard URL is in the `dotnet aspire ps` output.
+3. Get the URLs. The app URL is the `webfrontend` URL. The dashboard URL is in the `dotnet aspire ps` output.
 
    ```bash
    dotnet aspire describe --apphost FullstackTemplate.AppHost
@@ -53,7 +52,7 @@ The step is done when `dotnet aspire describe` shows each resource as running an
 
 Each command (except `ps`) selects the AppHost under the current directory. The worktrees are in `.claude/worktrees/`, under the main checkout. Thus, from the main checkout, a worktree stack is also under the current directory. With two candidates, a non-interactive command stops with an error.
 
-Always add `--apphost FullstackTemplate.AppHost` and run the command from the root of your checkout. The path then names exactly one stack.
+A hook in `.claude/settings.json` refuses an Aspire command with no `--apphost`.
 
 ## Commands
 

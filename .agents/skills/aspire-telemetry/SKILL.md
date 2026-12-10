@@ -60,7 +60,6 @@ For a backend feature, use the `feature-telemetry` skill. It tells which signals
 
 Obey these rules:
 
-- Tags and log properties carry ids, names of operations, and counts. User-entered content and personal data, such as names and email addresses, stay out of all telemetry.
 - Span names, event names, and operation names are stable dotted names with no ids in them.
 - Log messages use message templates with named properties, not string interpolation.
 - Each log call goes through `Here()`, so that the log has a call site.

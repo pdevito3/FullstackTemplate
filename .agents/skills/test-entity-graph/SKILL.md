@@ -118,16 +118,6 @@ Do these steps after the entity, its creation model, and its EF configuration ex
 
 3. In `Inputs.cs`, add an input class.
 
-   ```csharp
-   public sealed class OrderInput
-   {
-       public string? Id { get; set; }
-       public string? Number { get; set; }
-   }
-   ```
-
-   A test can set `Id` in a customizer. The ID must have the prefix of the entity.
-
 4. In `Blueprints.cs`, add a blueprint. If the entity has no parent, use `Blueprint.FromInput`. If the entity belongs to a parent, use `Blueprint.ChildFromInput` and take the parent key from the parent. Add one `Derive` per input property, except `Id`. Pass `Id = input.Id` to the creation model. The input `Id` is null by default, so the entity makes the ID.
 
    ```csharp

@@ -55,17 +55,14 @@ pnpm test:e2e
 
 ## Rules
 
-- Put each entrypoint (HTTP, gRPC, MCP) in the folder of its feature, not in a separate project. Each entrypoint is optional. Add only the entrypoints that the callers of the feature need. See [docs/backend/endpoints.md](docs/backend/endpoints.md).
-- Use pnpm for the frontend. Do not use npm.
+- Each entrypoint (HTTP, gRPC, MCP) of a feature is optional. Add only the entrypoints that the callers of the feature need. See [docs/backend/endpoints.md](docs/backend/endpoints.md).
 - Warnings fail the build: `TreatWarningsAsErrors` in `Directory.Build.props` and `--max-warnings=0` in `pnpm lint`. Correct the cause of a warning. To accept a .NET warning, add its code to `NoWarn` with a comment that gives the reason. ESLint ignores an `eslint-disable` or other config comment (`noInlineConfig`). To turn a rule off for a file, add a block for that file to `frontend/eslint.config.js` with a comment that gives the reason. The C# style rules are in `.editorconfig`, and `EnforceCodeStyleInBuild` runs them in the build, so a style break also fails it.
-- Use `docker compose` with a space. Do not use `docker-compose`.
 - Do not install the Aspire workload. It is obsolete.
-- Do not use persistent containers early in development. They keep state between restarts.
 - If you change the Server API, use the `api-contract` skill.
 
 ## Aspire
 
-- Before you add a resource, use the `list integrations` tool. Use the integration version that matches `Aspire.AppHost.Sdk`.
+- Before you add a resource, use the `list integrations` tool.
 - Get the docs for an integration with the `get integration docs` tool, then obey them.
 - To update Aspire, run `aspire update`. Then update the other packages for compatibility.
 - Prefer the official docs: https://aspire.dev, https://learn.microsoft.com/dotnet/aspire, and https://nuget.org.

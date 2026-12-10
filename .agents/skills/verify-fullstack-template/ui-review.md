@@ -19,7 +19,6 @@ The sweep checks the layout and the focus mechanically. See [Sweep](SKILL.md#swe
 
 - After an action removes, hides, or disables the focused element, the focus goes to a target that makes sense: the next row, the heading, or the trigger. The sweep finds only that the focus went to the body.
 - When a dialog closes, the focus goes back to its trigger, or to the element that the action made.
-- The focus ring shows on each element that the keyboard can reach.
 
 ## Look
 

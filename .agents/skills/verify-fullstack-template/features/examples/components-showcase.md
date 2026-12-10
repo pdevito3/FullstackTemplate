@@ -19,7 +19,6 @@ The Component Library page at `/components` shows each shared UI component with 
 - `showcase-collapsible` shows and hides content with `Toggle`.
 - `showcase-table` shows the `Users` data grid.
 - `showcase-layout` keeps the form controls aligned: the Select fills its column, the date picker is as tall as an Input, and the multi-select chips share one line with the input.
-- `showcase-focus` keeps the focus on the page body after the page loads.
 - `showcase-avatar` shows the initials of an avatar until its image loads.
 - `showcase-sidebar-active` marks only the sidebar items of the current route as active.
 

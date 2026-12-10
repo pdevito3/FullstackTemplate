@@ -11,7 +11,6 @@ The template does most jobs of reflection with a source generator, at build time
 
 1. Name the job: a map, a match, a JSON payload, a value object, test data, or a type scan.
 2. Find the job in the table "The generators of the template" of the doc. If a generator does the job, use it, and stop here.
-   - **A map.** Write a Mapperly mapper. See `docs/backend/dtos-and-mappings.md`.
    - **A match.** Put `[GeneratedRegex]` on a static partial method.
    - **A value object.** Make the class `partial` and derive it from `ValueObject`.
    - **Test data.** Use the `test-entity-graph` skill.

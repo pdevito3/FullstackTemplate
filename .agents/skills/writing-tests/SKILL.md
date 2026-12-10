@@ -106,7 +106,6 @@ Obey these rules:
 
 - A unit test is `*.test.ts` beside the code. It runs in Node, and Vitest also type-checks it.
 - A component test is `*.test.tsx` beside the component. It runs in Chromium with Vitest browser mode. Render with `render` from `vitest-browser-react`. To hold a request, use `commands.holdRequests` from `vitest/browser`.
-- A test that needs today sets the time with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`, as `calendar.test.tsx` does. Make the time from local parts, for example `new Date(2026, 7, 15, 12)`, so that its date is the same in each time zone of the machine.
 - The unit tests run in `Pacific/Pago_Pago` and the component tests in `Pacific/Kiritimati`. See "Time zones" in `docs/frontend/testing.md`.
 - See `docs/frontend.md`, section "Commands".
 
@@ -122,7 +121,5 @@ pnpm test:e2e
 ```
 
 If you changed the BFF, the AppHost, or the login code, also run `pnpm test:e2e:stack` against a running stack.
-
-If the change adds a command that runs again, takes a lock, or checks a rule over other rows, add a race test.
 
 If a test proves a rule of a spec in `docs/specs/`, name the rule ID on the test: `[Property("Rule", "R-1")]` on a .NET test, or the tag `@R-1` on a frontend test. When a slice builds a rule, remove `(later)` from its row. See `docs/specs/TEMPLATE.md`, section "Rules".

@@ -36,7 +36,6 @@ Read the rule doc of each area in `docs/backend/` before you change it.
 
    Run it with no arguments to see the options. The first property must be required text: the list sorts by it. A text, date, zoned date, or instant value is `[Sensitive]`. Add `:public` when the value cannot hold personal data. Protobuf has no date type, so the script refuses `date` and `zoned-date` with `grpc`.
 
-   - `zoned-date` is a day at the place of the entity, such as a due date. The script adds the property `TimeZone`, an IANA ID that the add sets. To get the current day at the place, use `ZonedDate.TodayAt(TimeZone, now)`, not the date of the server.
    - `SupplyItem:ref` is the property `SupplyItemId`: the ID of a `SupplyItem` of the same tenant. Add the parent with the script first. The add loads the parent and refuses an ID that the caller cannot see. An update does not change the reference. An entity has at most one `ref`.
 
 The script writes a tenant-owned root with add, get, list, update, and delete. It adds:
@@ -98,7 +97,7 @@ Rules:
 1. Choose where the rule lives. Use the decision shape when a second caller needs the same rules, or when a rule reads more than one aggregate. Otherwise, use a guard on the entity.
 2. Add the method to the entity. Queue a domain event with a name in the past tense. The event carries IDs and values, never an entity (`docs/backend/domain-events.md`).
 3. Pick the concurrency tool from `docs/backend/concurrency.md`: a version, a run again (`IRunsAgainWhenRaced`), or a lock.
-4. Write the command in `Features/<Action><Entity>/<Action><Entity>.cs`. Make the checks in the order of `docs/backend/features-and-cqrs.md#the-order-of-the-checks`. The first statement is the permission check with `IPermissionGuard`.
+4. Write the command. Make the checks in the order of `docs/backend/features-and-cqrs.md#the-order-of-the-checks`.
 5. If the SPA shows a button for the action, add the action to the action value object of the entity, and call `GuardAllows` after the load (`docs/backend/domain-entities.md#allowed-actions`).
 6. Add one adapter file for each entrypoint that the callers need (`docs/backend/endpoints.md`). An MCP tool has exactly one `[ToolAccess]`, which matches the check of the handler.
 7. Add the telemetry with the `feature-telemetry` skill.

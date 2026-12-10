@@ -2,34 +2,6 @@
 
 Guidance for coding agents that work in this repository.
 
-## Overview
-
-This is a .NET Aspire application with a React frontend. It uses the Backend-For-Frontend (BFF) pattern. It has multi-tenancy, a CQRS architecture, and a configurable auth provider. The `AuthProvider` setting of the AppHost selects it. See [docs/authentication.md](docs/authentication.md).
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    Aspire AppHost                           │
-│                 (Orchestration Layer)                       │
-└─────────────────────────────────────────────────────────────┘
-         │                    │                    │
-    ┌─────────┐          ┌─────────┐         ┌──────────┐
-    │ Server  │◄────────►│   BFF   │◄───────►│ Frontend │
-    │  (API)  │  (JWT)   │ (OIDC)  │ (REST)  │  (React) │
-    └─────────┘          └─────────┘         └──────────┘
-         │                    │
-    ┌─────────┐        ┌──────────────┐
-    │PostgreSQL│       │Auth Provider │
-    └─────────┘        └──────────────┘
-```
-
-| Project | Purpose |
-|---------|---------|
-| `FullstackTemplate.AppHost` | Aspire orchestration. Defines all resources in `AppHost.cs` |
-| `FullstackTemplate.Server` | Backend API (.NET 10, JWT auth, CQRS, multi-tenant) |
-| `FullstackTemplate.Bff` | BFF proxy (YARP and OIDC auth). Serves the SPA in production |
-| `frontend` | React SPA (React 19, TanStack Router, TanStack Query, Tailwind v4) |
-| `tests/` | Unit, integration, and functional tests |
-
 ## Docs
 
 Read the doc for an area before you change code in that area.
@@ -59,18 +31,13 @@ To add a Server feature, use the `backend-feature` skill. To add the SPA pages o
 
 ## Run the application
 
-The Aspire CLI is a local tool in `dotnet-tools.json`. Run `dotnet tool restore` once, then use `dotnet aspire`.
+The `aspire-cli` skill gives the commands to start, wait for, inspect, restart, and stop the stack.
 
-```bash
-dotnet aspire start --isolated --non-interactive --apphost FullstackTemplate.AppHost
-```
-
-This command starts the Aspire dashboard, the server, the BFF, the Vite dev server, and the auth provider in the background. `--isolated` gives the stack random ports and its own empty database, so that each worktree can run a stack at the same time. The `aspire-cli` skill gives the commands to wait for, inspect, restart, and stop the stack.
-
-1. Before you make changes, start the stack and make sure that all resources are healthy.
+1. Some changes need the running app: an endpoint, a page, the AppHost, or a bug that you reproduce end to end. For these changes, start the stack before you make changes. Make sure that all resources are healthy. A change that unit tests prove needs no stack.
 2. If you change `AppHost.cs`, restart the stack. Other code changes hot-reload.
 3. If a resource fails, read its logs and traces before you change code. The `aspire-telemetry` skill gives the commands.
 4. To run C# in the live server (inspect DI or data, send a MediatR request, patch a method), use the `csharprepl` skill.
+5. When you finish, stop the stack that you started.
 
 ## Build and test
 
@@ -89,20 +56,14 @@ pnpm test:e2e
 
 ## Rules
 
-- Put each entrypoint (HTTP, gRPC, MCP) in the folder of its feature, not in a separate project. Each entrypoint is optional. Add only the entrypoints that the callers of the feature need. See [docs/backend/endpoints.md](docs/backend/endpoints.md).
-- Use pnpm for the frontend. Do not use npm.
-- Do not run Prettier. This repo has no Prettier config, so Prettier rewrites whole files. `.claude/settings.json` refuses the command in a Claude Code session that starts at the repo root. Keep the style of the file that you edit, and run `pnpm lint`.
-- Put all NuGet versions in `Directory.Packages.props`.
+- Each entrypoint (HTTP, gRPC, MCP) of a feature is optional. Add only the entrypoints that the callers of the feature need. See [docs/backend/endpoints.md](docs/backend/endpoints.md).
 - Warnings fail the build: `TreatWarningsAsErrors` in `Directory.Build.props` and `--max-warnings=0` in `pnpm lint`. Correct the cause of a warning. To accept a .NET warning, add its code to `NoWarn` with a comment that gives the reason. ESLint ignores an `eslint-disable` or other config comment (`noInlineConfig`). To turn a rule off for a file, add a block for that file to `frontend/eslint.config.js` with a comment that gives the reason. The C# style rules are in `.editorconfig`, and `EnforceCodeStyleInBuild` runs them in the build, so a style break also fails it.
-- Use `docker compose` with a space. Do not use `docker-compose`.
 - Do not install the Aspire workload. It is obsolete.
-- Do not use persistent containers early in development. They keep state between restarts.
-- Do not edit generated files, such as `frontend/src/routeTree.gen.ts`, `frontend/src/api/generated*/`, `FullstackTemplate.Server/openapi/`, and the EF migration snapshots.
 - If you change the Server API, use the `api-contract` skill.
 
 ## Aspire
 
-- Before you add a resource, use the `list integrations` tool. Use the integration version that matches `Aspire.AppHost.Sdk`.
+- Before you add a resource, use the `list integrations` tool.
 - Get the docs for an integration with the `get integration docs` tool, then obey them.
 - To update Aspire, run `aspire update`. Then update the other packages for compatibility.
 - Prefer the official docs: https://aspire.dev, https://learn.microsoft.com/dotnet/aspire, and https://nuget.org.

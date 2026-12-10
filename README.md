@@ -188,7 +188,7 @@ After creating your project:
 
 This template includes comprehensive Claude Code integration:
 
-- **`AGENTS.md`** - Main agent guide with the architecture and an index of `docs/`
+- **`AGENTS.md`** - Main agent guide with an index of `docs/`
 - **`docs/`** - Guides for the backend, telemetry, multi-tenancy, auth, and frontend
 - **`docs/backend/`** - Backend pattern rules: entities, features, DTOs, endpoints (HTTP, gRPC, MCP), domain events, and EF configurations
 - **`docs/frontend/`** - Frontend pattern rules: server state, client state, and code style

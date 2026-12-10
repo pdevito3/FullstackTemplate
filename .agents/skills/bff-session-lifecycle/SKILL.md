@@ -64,7 +64,7 @@ When a rule breaks, replay the path in the code, one action at a time. Each acti
 - **A code bug.** Each step of the path can happen in the code in that order. Report it as a finding with the path in the words of the code. Do not weaken the rule or the model to make it pass, and do not change product code unless the user asks.
 - **A model error.** A step of the path cannot happen in the code. For example, the model lets two statements run as one step, or lets a step run that the code guards. Correct the action so that it matches the code, and name the code in its comment.
 
-When you change the code on purpose, change the model in the same commit. Then run `check.sh`, and change the expected breaks in `check.sh` only when a finding is fixed or a new one is a real bug.
+When you change the code on purpose, run `check.sh`. Change the expected breaks in `check.sh` only when a finding is fixed or a new one is a real bug.
 
 ## Coverage
 

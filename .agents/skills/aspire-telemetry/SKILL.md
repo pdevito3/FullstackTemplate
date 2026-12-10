@@ -5,8 +5,6 @@ description: Queries and writes the app's OpenTelemetry logs, spans, traces, and
 
 # Aspire Telemetry
 
-The server and the BFF send logs, traces, and metrics to the Aspire dashboard. Each log written with `Here()`, and each span from the telemetry helpers, has a call site. Use the call site to go from the telemetry to the code.
-
 The design is in `docs/telemetry.md`. Read it before you change a helper or the registration.
 
 ## Read telemetry
@@ -23,8 +21,6 @@ The stack must be running. The `aspire-cli` skill tells how to start it. Run eac
 | The slowest requests of one feature | `dotnet aspire otel spans server --search "GetUser.Query" --limit 1000 --format Json \| jq 'sort_by(-.durationMs) \| .[:5][] \| {traceId, durationMs, attributes}'`. See [From a slow feature to the cause](#from-a-slow-feature-to-the-cause). |
 | Fields for a script | Add `--format Json` |
 | Console output (stdout) of a resource | `dotnet aspire logs server` |
-
-Resource names are the AppHost names, for example `server` and `bff`. Run `dotnet aspire otel logs --help` for the full flag list.
 
 Some work sends no telemetry on purpose, so a missing item is not a fault:
 
@@ -60,24 +56,10 @@ The CLI has no metrics command, so it does not give exemplars. Use the spans ins
 
 ## Write telemetry
 
-For a backend feature, use the `feature-telemetry` skill. It tells which signals a feature must emit. This section gives the helper for each signal.
-
-Pick the signal from the question that it answers:
-
-| Question | Write |
-|---|---|
-| How long did this work take? | `using var activity = Telemetry.Trace([("app.tenant_id", id)], "area.operation");` |
-| When did a point inside a span occur? | `Telemetry.AddEvent([], "area.event");` |
-| What did the app decide, and why? | `_logger.Here().Information("Created tenant {TenantId}", tenant.Id);` |
-| Work with no request and no job (startup, a hosted service) | `using var trace = Telemetry.TraceRoot([], "area.operation");`. A hosted service on a timer checks for work in a `SuppressInstrumentationScope`, and starts it only for a run that does work or fails |
-| Which code ran this query? | `.TagWithOperationCallSite("area.operation")` on the EF query |
-| An exception that is a server error | `Telemetry.RecordError(activity, exception);` |
-
-Each feature slice already has a span and the `app.request.duration` metric from `RequestTracingBehavior`. Add a child span only for work with its own duration.
+For a backend feature, use the `feature-telemetry` skill. It tells which signals a feature must emit.
 
 Obey these rules:
 
-- Tags and log properties carry ids, names of operations, and counts. User-entered content and personal data, such as names and email addresses, stay out of all telemetry.
 - Span names, event names, and operation names are stable dotted names with no ids in them.
 - Log messages use message templates with named properties, not string interpolation.
 - Each log call goes through `Here()`, so that the log has a call site.

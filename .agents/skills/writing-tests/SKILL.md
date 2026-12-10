@@ -93,9 +93,6 @@ Obey these rules:
 <!-- example:start -->
 - The test `a date filter of a place in another zone` in `filter-demo.spec.ts` checks the rule for the date filter of a page.
 <!-- example:end -->
-- Import `test` and `expect` from `@tests/support/fixtures`.
-- Use a role and a name for a selector. If the element has no role or name, give it one in the app.
-- Do not use `page.waitForTimeout`, `test.only`, or retries.
 - Do not add a default mock. An unmocked call must fail the test.
 - To prove that only N of an element show, read `count()` once. `toHaveCount` retries, and it can pass when an element closes.
 
@@ -109,7 +106,6 @@ Obey these rules:
 
 - A unit test is `*.test.ts` beside the code. It runs in Node, and Vitest also type-checks it.
 - A component test is `*.test.tsx` beside the component. It runs in Chromium with Vitest browser mode. Render with `render` from `vitest-browser-react`. To hold a request, use `commands.holdRequests` from `vitest/browser`.
-- A test that needs today sets the time with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime`, as `calendar.test.tsx` does. Make the time from local parts, for example `new Date(2026, 7, 15, 12)`, so that its date is the same in each time zone of the machine.
 - The unit tests run in `Pacific/Pago_Pago` and the component tests in `Pacific/Kiritimati`. See "Time zones" in `docs/frontend/testing.md`.
 - See `docs/frontend.md`, section "Commands".
 
@@ -125,9 +121,5 @@ pnpm test:e2e
 ```
 
 If you changed the BFF, the AppHost, or the login code, also run `pnpm test:e2e:stack` against a running stack.
-
-For a .NET test, mark the parts with `// Arrange`, `// Act`, and `// Assert` (`docs/backend.md`, section "Tests"). `TestMarkerTests` fails on each test without them.
-
-If the change adds a command that runs again, takes a lock, or checks a rule over other rows, add a race test.
 
 If a test proves a rule of a spec in `docs/specs/`, name the rule ID on the test: `[Property("Rule", "R-1")]` on a .NET test, or the tag `@R-1` on a frontend test. When a slice builds a rule, remove `(later)` from its row. See `docs/specs/TEMPLATE.md`, section "Rules".

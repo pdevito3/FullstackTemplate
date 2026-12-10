@@ -642,3 +642,20 @@ describe('spa/kebab-case-file', () => {
     ])
   })
 })
+
+describe('files that the lint reads', () => {
+  const eslint = new ESLint({ cwd: import.meta.dirname })
+
+  it('skips only the folders that Kubb writes', async () => {
+    const paths = ['src/api/generated/users/clients/get-user.ts', 'src/api/generated-v2/users/clients/get-user.ts', 'src/api/generated-extra/use-quad.ts', 'src/api/generated-v2-extra/use-quad.ts', 'src/api/generated-vx/use-quad.ts']
+    const ignored = await Promise.all(paths.map((path) => eslint.isPathIgnored(path)))
+
+    expect(paths.filter((_, index) => ignored[index])).toEqual(['src/api/generated/users/clients/get-user.ts', 'src/api/generated-v2/users/clients/get-user.ts'])
+  })
+
+  it.each(['js', 'jsx', 'mjs', 'cjs', 'mts', 'cts'])('refuses a .%s file in src', async (extension) => {
+    const [result] = await eslint.lintText('export const quad = (value) => value * 4\n', { filePath: `src/lib/quad.${extension}` })
+
+    expect(result.messages.map((message) => message.ruleId)).toEqual(['spa/typescript-file'])
+  })
+})

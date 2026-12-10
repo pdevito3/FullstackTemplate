@@ -237,10 +237,13 @@ public class EntrypointBoundaryTests
         // Act & Assert
         Fixtures.Value.EndpointFaults().Where(InTheThingsFixtures).ShouldBe(
         [
+            "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: make Accept return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: make Handle return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: make the endpoint sealed",
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: move the adapter to Features/LooseThing/LooseThing.Http.cs",
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.LooseThingEndpoint: put the static class LooseThing with its request and handler in Features/LooseThing/LooseThing.cs, in the namespace FullstackTemplate.ArchitectureFixtures.Domain.Things.Features",
+            "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.ThingRoutes: make Count return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
+            "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.ThingRoutes: make the lambda of Map return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>",
             "FullstackTemplate.ArchitectureFixtures.Domain.Things.Features.ThingRoutes: name the adapter [Feature]Endpoint",
         ]);
     }

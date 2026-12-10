@@ -134,8 +134,9 @@ public sealed partial class BoundaryScanner(
     /// <summary>
     /// Rule 5: the HTTP endpoints out of place or out of shape. An endpoint is a public sealed <c>[Feature]Endpoint</c>
     /// in <c>Features/[Feature]/[Feature].Http.cs</c>, next to the static class <c>[Feature]</c> in
-    /// <c>[Feature].cs</c> of the same namespace. Its <c>Handle</c> returns a <c>Task</c> of a typed result, so that
-    /// OpenAPI reads each status from the type. The file of a type comes from the sequence points of the PDB.
+    /// <c>[Feature].cs</c> of the same namespace. Each method or lambda that it maps to a route returns a <c>Task</c> of
+    /// a typed result, so that OpenAPI reads each status from the type. The file of a type comes from the sequence
+    /// points of the PDB.
     /// </summary>
     public string[] EndpointFaults()
     {
@@ -145,17 +146,56 @@ public sealed partial class BoundaryScanner(
             found.AddRange(AdapterPlaceProblems(definition, type, "Endpoint", ".Http.cs"));
             if (!type.IsSealed)
                 found.Add($"{type.FullName}: make the endpoint sealed");
-            foreach (var handle in type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-                         .Where(m => m.Name == "Handle"))
+            foreach (var handler in HandlersOf(definition, type))
             {
-                var result = handle.ReturnType.IsGenericType && handle.ReturnType.GetGenericTypeDefinition() == typeof(Task<>)
-                    ? handle.ReturnType.GetGenericArguments()[0]
+                var result = handler.ReturnType.IsGenericType && handler.ReturnType.GetGenericTypeDefinition() == typeof(Task<>)
+                    ? handler.ReturnType.GetGenericArguments()[0]
                     : null;
                 if (result is null || result == typeof(IResult) || !typeof(IResult).IsAssignableFrom(result))
-                    found.Add($"{type.FullName}: make Handle return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>");
+                    found.Add($"{type.FullName}: make {NameOf(handler)} return a Task of a typed result, such as Task<Ok<TDto>> or Task<Results<Ok<TDto>, NotFound>>");
             }
         }
         return found.Order(StringComparer.Ordinal).ToArray();
+    }
+
+    private const BindingFlags DeclaredMethods = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+
+    private static IEnumerable<MethodInfo> HandlersOf(TypeDefinition definition, Type type)
+        => type.GetMethods(DeclaredMethods).Where(m => m.Name == "Handle").Concat(DelegatesMadeInMap(definition, type)).Distinct();
+
+    private static readonly HashSet<string> RouteMaps = ["Map", "MapGet", "MapPost", "MapPut", "MapDelete", "MapPatch", "MapMethods", "MapFallback"];
+
+    private static IEnumerable<MethodInfo> DelegatesMadeInMap(TypeDefinition definition, Type type)
+        => definition.Methods.Where(m => m.HasBody && (m.Name == nameof(IEndpoint.Map) || m.Name.EndsWith("." + nameof(IEndpoint.Map), StringComparison.Ordinal)))
+            .SelectMany(m => m.Body.Instructions)
+            .Where(i => i.OpCode.Code is Code.Ldftn or Code.Ldvirtftn && IsPassedToARouteMap(i))
+            .Select(i => ((MethodReference)i.Operand).Resolve())
+            .OfType<MethodDefinition>()
+            .Where(method => method.Module == definition.Module)
+            .Select(method => type.Module.ResolveMethod(method.MetadataToken.ToInt32()))
+            .OfType<MethodInfo>();
+
+    /// <summary>
+    /// The delegate goes straight into the route map: <c>ldftn; newobj</c>, then <c>dup; stsfld</c> when the compiler
+    /// caches a lambda, then the call. A delegate kept in a local or passed to another call is not a route handler.
+    /// </summary>
+    private static bool IsPassedToARouteMap(Instruction loadFunction)
+    {
+        var next = loadFunction.Next;
+        if (next?.OpCode.Code is not Code.Newobj)
+            return false;
+        next = next.Next;
+        if (next?.OpCode.Code is Code.Dup && next.Next?.OpCode.Code is Code.Stsfld)
+            next = next.Next.Next;
+        return next?.OpCode.Code is Code.Call or Code.Callvirt && RouteMaps.Contains(((MethodReference)next.Operand).Name);
+    }
+
+    private static string NameOf(MethodInfo handler)
+    {
+        var localFunction = handler.Name.IndexOf("g__", StringComparison.Ordinal);
+        if (localFunction >= 0)
+            return handler.Name[(localFunction + 3)..handler.Name.IndexOf('|', localFunction)];
+        return handler.Name.StartsWith('<') ? "the lambda of Map" : handler.Name;
     }
 
     /// <summary>

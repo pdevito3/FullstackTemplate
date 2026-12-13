@@ -55,6 +55,8 @@ jobs:
           dotnet run scripts/init.cs --name Acme.FullstackTemplate
           grep -q '<title>Acme.FullstackTemplate</title>' frontend/index.html
           dotnet build Acme.FullstackTemplate.slnx -p:OpenApiGenerateDocuments=false
+          # AddDotnetProject reads its project paths at run time, so the build does not check them
+          grep -o '"\.\./[^"]*\.csproj"' Acme.FullstackTemplate.AppHost/AppHost.cs | tr -d '"' | sed 's|^\.\./||' | xargs -n1 test -f
 
       # docs/template-updates.md: an app that init.cs made from the parent commit takes this commit with no conflict,
       # keeps its auth provider, and has this commit as its next merge base. The second app has a name that holds the

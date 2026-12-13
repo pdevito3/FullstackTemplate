@@ -6,7 +6,7 @@ A production-ready .NET Aspire template featuring:
 - **Configurable authentication** - one setting selects the auth provider, and a new provider is one folder in the AppHost
 - **Multi-tenant architecture** with data isolation
 - **OpenTelemetry** observability built-in
-- **.NET 10** with Aspire 13.6
+- **.NET 11** with Aspire 17.0
 
 <!-- init:start - scripts/init.cs deletes this section when it renames the app -->
 ## Create a New App
@@ -40,7 +40,7 @@ See [ADR 0007](docs/adr/0007-regular-repo-instead-of-template.md) for the reason
 ```
 MyProject/
 ├── MyProject.AppHost/     # Aspire orchestration (start here)
-├── MyProject.Server/      # Backend API (.NET 10, CQRS, MediatR)
+├── MyProject.Server/      # Backend API (.NET 11, CQRS, MediatR)
 ├── MyProject.Bff/         # BFF proxy (YARP, OIDC)
 ├── frontend/              # React SPA (React 19, TanStack, Tailwind)
 ├── tests/                 # Test projects

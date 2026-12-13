@@ -35,7 +35,7 @@ public static class DPoPProofVerifier
         try
         {
             using var header = JsonDocument.Parse(Base64UrlEncoder.DecodeBytes(parts[0]));
-            var payload = JsonDocument.Parse(Base64UrlEncoder.DecodeBytes(parts[1])).RootElement.Clone();
+            var payload = JsonElement.Parse(Base64UrlEncoder.DecodeBytes(parts[1]));
             string? Fail(string error) => error;
 
             if (header.RootElement.GetProperty("typ").GetString() != "dpop+jwt")

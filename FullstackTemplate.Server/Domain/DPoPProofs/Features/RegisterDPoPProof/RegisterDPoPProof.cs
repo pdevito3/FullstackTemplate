@@ -20,7 +20,7 @@ public static class RegisterDPoPProof
         {
             var id = UsedDPoPProof.KeyFor(request.JwkThumbprint, request.Jti);
             // EF Core has no insert that ignores a duplicate key, and a failed SaveChanges logs an error
-            return await dbContext.Database.ExecuteSqlInterpolatedAsync(
+            return await dbContext.Database.ExecuteSqlAsync(
                 $"""
                 -- dpop_used_proofs.add
                 INSERT INTO used_dpop_proofs (id, expires) VALUES ({id}, {request.Expires.ToUniversalTime()})

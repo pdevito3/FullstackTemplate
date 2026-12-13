@@ -1,6 +1,7 @@
 namespace FullstackTemplate.AppHost;
 
 using System.Diagnostics;
+using Aspire.Hosting.Dotnet;
 using Microsoft.Extensions.Hosting;
 using Serilog;
 
@@ -16,7 +17,7 @@ public static class CSharpRepl
     /// Adds the CSharpRepl startup hook to the project. Only in run mode with the Development
     /// environment. Publish mode and other environments get no hook.
     /// </summary>
-    public static IResourceBuilder<ProjectResource> WithCSharpRepl(this IResourceBuilder<ProjectResource> project)
+    public static IResourceBuilder<DotnetProjectResource> WithCSharpRepl(this IResourceBuilder<DotnetProjectResource> project)
     {
         var builder = project.ApplicationBuilder;
         if (!builder.ExecutionContext.IsRunMode || !builder.Environment.IsDevelopment())

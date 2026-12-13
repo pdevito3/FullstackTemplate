@@ -35,7 +35,7 @@ export function checkStack({ run, appHost }: { run: DescribeRun; appHost: string
 
   const readHint = [
     `To see the output, run dotnet aspire describe --format Json --apphost ${appHost}.`,
-    'If the Aspire CLI version does not match Aspire.AppHost.Sdk, run dotnet tool restore.',
+    'If the Aspire CLI version does not match the SDK version in aspire.config.json, run dotnet tool restore.',
   ].join('\n')
 
   const notReady = (...lines: string[]): StackCheck => ({ kind: 'not-ready', message: lines.join('\n') })

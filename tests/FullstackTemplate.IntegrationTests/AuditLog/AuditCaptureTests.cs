@@ -378,11 +378,11 @@ public class AuditCaptureTests : TestBase
             .ToListAsync());
 
     private static List<string> Paths(AuditEntry entry)
-        => JsonDocument.Parse(entry.Data).RootElement.EnumerateObject().Select(p => p.Name).ToList();
+        => JsonElement.Parse(entry.Data).EnumerateObject().Select(p => p.Name).ToList();
 
     private static Change ChangeOf(AuditEntry entry, string path)
     {
-        var change = JsonDocument.Parse(entry.Data).RootElement.GetProperty(path);
+        var change = JsonElement.Parse(entry.Data).GetProperty(path);
         var hasOld = change.TryGetProperty("old", out var old);
         return new Change(hasOld, hasOld ? old.GetString() : null, change.GetProperty("new").GetString());
     }

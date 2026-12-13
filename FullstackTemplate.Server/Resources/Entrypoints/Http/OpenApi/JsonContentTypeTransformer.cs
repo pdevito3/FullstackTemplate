@@ -23,7 +23,7 @@ public sealed class JsonContentTypeTransformer : IOpenApiOperationTransformer
     {
         if (operation.RequestBody is OpenApiRequestBody { Content: not null } requestBody
             && requestBody.Content.TryGetValue(JsonMediaType, out var requestMediaType))
-            requestBody.Content = new Dictionary<string, OpenApiMediaType> { [JsonMediaType] = requestMediaType };
+            requestBody.Content = new Dictionary<string, IOpenApiMediaType> { [JsonMediaType] = requestMediaType };
 
         if (operation.Responses is null)
             return Task.CompletedTask;
@@ -35,7 +35,7 @@ public sealed class JsonContentTypeTransformer : IOpenApiOperationTransformer
                 continue;
 
             var mediaTypeName = ReturnsProblemDetails(context, statusCode) ? ProblemJsonMediaType : JsonMediaType;
-            openApiResponse.Content = new Dictionary<string, OpenApiMediaType> { [mediaTypeName] = mediaType };
+            openApiResponse.Content = new Dictionary<string, IOpenApiMediaType> { [mediaTypeName] = mediaType };
         }
 
         return Task.CompletedTask;

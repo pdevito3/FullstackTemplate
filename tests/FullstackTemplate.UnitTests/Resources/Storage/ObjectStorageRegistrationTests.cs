@@ -15,7 +15,8 @@ public class ObjectStorageRegistrationTests
         await using var app = BuildWithBucket("");
 
         // Act
-        var failure = Should.Throw<OptionsValidationException>(() => app.Services.GetRequiredService<IStartupValidator>().Validate());
+        var failure = await Should.ThrowAsync<OptionsValidationException>(async () =>
+            await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current!.Execution.CancellationToken));
 
         // Assert
         failure.Message.ShouldContain("ObjectStorage__BucketName");
@@ -28,7 +29,8 @@ public class ObjectStorageRegistrationTests
         await using var app = BuildWithBucket("files");
 
         // Act and assert
-        Should.NotThrow(() => app.Services.GetRequiredService<IStartupValidator>().Validate());
+        await Should.NotThrowAsync(async () =>
+            await app.Services.GetRequiredService<IAsyncStartupValidator>().ValidateAsync(TestContext.Current!.Execution.CancellationToken));
     }
 
     private static WebApplication BuildWithBucket(string bucketName)

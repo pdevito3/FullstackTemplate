@@ -39,7 +39,7 @@ public static class McpResourceMetadata
     {
         var json = JsonSerializer.Serialize(
             endpoints.ServiceProvider.GetRequiredService<ProtectedResourceMetadata>(),
-            McpJsonUtilities.DefaultOptions.GetTypeInfo(typeof(ProtectedResourceMetadata)));
+            McpJsonUtilities.DefaultOptions.GetTypeInfo<ProtectedResourceMetadata>());
         endpoints.MapGet(Path, () => Results.Text(json, "application/json")).AllowAnonymous().ExcludeFromDescription();
     }
 

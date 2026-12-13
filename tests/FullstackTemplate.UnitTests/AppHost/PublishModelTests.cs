@@ -2,6 +2,7 @@ namespace FullstackTemplate.UnitTests.AppHost;
 
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Testing;
 using FullstackTemplate.AppHost;
 using FullstackTemplate.AppHost.AuthProviders;
@@ -81,7 +82,7 @@ public class PublishModelTests
     // The callbacks only add values. The test reads one plain value and resolves no endpoint.
     private static async Task<string?> ServerVariableAsync(IDistributedApplicationTestingBuilder builder, string variable)
     {
-        var server = builder.Resources.OfType<ProjectResource>().Single(resource => resource.Name == "server");
+        var server = builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == "server");
         var context = new EnvironmentCallbackContext(builder.ExecutionContext, server);
         foreach (var annotation in server.Annotations.OfType<EnvironmentCallbackAnnotation>())
             await annotation.Callback(context);

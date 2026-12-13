@@ -35,9 +35,9 @@ public sealed class PaginationHeaderTransformer : IOpenApiOperationTransformer
             {
                 Description = "The pagination data for the returned page, as JSON.",
                 Required = true,
-                Content = new Dictionary<string, OpenApiMediaType>
+                Content = new Dictionary<string, IOpenApiMediaType>
                 {
-                    ["application/json"] = new() { Schema = schemaReference },
+                    ["application/json"] = new OpenApiMediaType { Schema = schemaReference },
                 },
             };
         }

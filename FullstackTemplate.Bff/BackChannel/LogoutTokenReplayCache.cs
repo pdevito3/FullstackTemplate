@@ -23,7 +23,7 @@ public sealed class LogoutTokenReplayCache(BffDbContext dbContext)
     /// </summary>
     public async Task<bool> TryAddAsync(UsedLogoutToken token, CancellationToken cancellationToken) =>
         // EF Core has no insert that ignores a duplicate key, and a failed SaveChanges logs an error
-        await dbContext.Database.ExecuteSqlInterpolatedAsync(
+        await dbContext.Database.ExecuteSqlAsync(
             $"""
             -- bff_used_logout_tokens.add
             INSERT INTO used_logout_tokens (jti, session_id, subject, issued_at, expires)

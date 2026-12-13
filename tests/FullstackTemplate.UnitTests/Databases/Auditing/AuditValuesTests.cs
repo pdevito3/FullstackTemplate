@@ -16,7 +16,7 @@ public class AuditValuesTests
         var json = AuditValues.WriteChange(AuditEntryKind.Created, [new PropertySnapshot("FirstName", null, "Ann")]);
 
         // Assert
-        JsonDocument.Parse(json).RootElement.GetProperty("FirstName").GetRawText().ShouldBe("""{"new":"Ann"}""");
+        JsonElement.Parse(json).GetProperty("FirstName").GetRawText().ShouldBe("""{"new":"Ann"}""");
     }
 
     [Test]
@@ -26,7 +26,7 @@ public class AuditValuesTests
         var json = AuditValues.WriteChange(AuditEntryKind.Updated, [new PropertySnapshot("IsActive", true, false)]);
 
         // Assert
-        JsonDocument.Parse(json).RootElement.GetProperty("IsActive").GetRawText().ShouldBe("""{"old":true,"new":false}""");
+        JsonElement.Parse(json).GetProperty("IsActive").GetRawText().ShouldBe("""{"old":true,"new":false}""");
     }
 
     [Test]

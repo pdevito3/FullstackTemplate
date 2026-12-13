@@ -3,7 +3,7 @@
     <!-- Test-only types that break an architecture rule on purpose. EntrypointBoundaryTests, DomainEventShapeTests, and
          TenantLockTests scan this assembly to prove that each rule finds each kind of violation. -->
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>

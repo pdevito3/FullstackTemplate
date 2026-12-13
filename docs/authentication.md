@@ -28,6 +28,8 @@ The design is in [docs/specs/home-rolled-bff.md](specs/home-rolled-bff.md). The 
 
 A connection to the Server that does not open in 15 seconds (the connect timeout of YARP) gets a 502, as a refused connection does. The request did not get to the Server, so it is not a time limit of the request. For example, the Aspire proxy of a stopped Server accepts the connection and then sends nothing. `Proxy/ConnectTimeoutHandler.cs` gives this 502.
 
+A Server connection that closes with no response also gives a 502. The BFF does not send a POST or a PATCH again after such a close, because the Server can have run it. `Proxy/NoResendHandler.cs` does this.
+
 ## Login flow
 
 1. The React app calls `/bff/user` before it shows a page. Each page needs a session. If the answer is 204, the app shows no page and goes to the login.

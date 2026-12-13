@@ -306,7 +306,9 @@ public class ApiProxyTests
     }
 
     [Test]
-    public async Task a_post_that_fails_at_the_server_is_not_sent_again()
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task a_post_that_fails_at_the_server_is_not_sent_again(bool bodyWithExpectContinue)
     {
         // Arrange
         await using var app = BffApp.StartAnotherInstance();
@@ -315,9 +317,16 @@ public class ApiProxyTests
         // an HTTP client can send a request again after the server closed the connection
         (await browser.GetApiAsync("/api/v1/items")).StatusCode.ShouldBe(HttpStatusCode.OK);
         var id = Guid.NewGuid().ToString("N");
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/test/drop/{id}");
+        request.Headers.Add("X-CSRF", "1");
+        if (bodyWithExpectContinue)
+        {
+            request.Content = JsonContent.Create(new { name = "a" });
+            request.Headers.ExpectContinue = true;
+        }
 
         // Act
-        var response = await browser.SendApiAsync(HttpMethod.Post, $"/api/test/drop/{id}");
+        var response = await browser.SendAsync(request);
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.BadGateway);

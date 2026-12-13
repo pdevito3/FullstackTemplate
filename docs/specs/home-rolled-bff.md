@@ -390,7 +390,7 @@ YARP `MapForwarder("/api/{**catch-all}", "<server>/api", ...)`. The server URL c
 - Remove the `Set-Cookie` values of the API response. Change: a `Set-Cookie: __Host-bff=...` from the API could replace the session cookie. The API sets no cookies today.
 - A `Set-Cookie` that the BFF itself wrote in this request (a renewed BFF session) stays. YARP appends the API headers to the headers that the BFF already wrote, so a plain `ResponseHeaderRemove("Set-Cookie")` removes both. The transform must filter only the values from the proxied response.
 
-**The forwarder.** Keep the hop-by-hop rules and the 502 or 504 error mapping. Change: the activity timeout is `Bff:Proxy:ActivityTimeout` (30 s), and `Bff:Proxy:UploadActivityTimeout` (5 min) for a multipart form, in place of the 100 s default. The forwarder has no retries, because a retry in a proxy can send a POST two times.
+**The forwarder.** Keep the hop-by-hop rules and the 502 or 504 error mapping. Change: the activity timeout is `Bff:Proxy:ActivityTimeout` (30 s), and `Bff:Proxy:UploadActivityTimeout` (5 min) for a multipart form, in place of the 100 s default. The forwarder has no retries, because a retry in a proxy can send a POST two times. `SocketsHttpHandler` still sends an idempotent request again when a reused connection closes with no response, as RFC 9110 section 9.2.2 allows. `Proxy/NoResendHandler.cs` stops this resend for a POST, a PATCH, and each other method that is not idempotent.
 
 ### 3.7 Token management and the refresh lock
 

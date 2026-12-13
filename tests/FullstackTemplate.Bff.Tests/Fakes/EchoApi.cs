@@ -1,7 +1,9 @@
 namespace FullstackTemplate.Bff.Tests.Fakes;
 
 using System.Collections.Concurrent;
+using System.Net.Sockets;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Connections.Features;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -78,7 +80,9 @@ public sealed class EchoApi : IAsyncDisposable
         app.Map("/api/test/drop/{id}", (HttpContext context, string id) =>
         {
             api._drops.AddOrUpdate(id, 1, (_, count) => count + 1);
-            context.Abort();
+            // A FIN, not the RST of context.Abort(), so that the caller reads the end of the stream with no response.
+            // An HTTP client can send a request again only after a clean end of the stream.
+            context.Features.GetRequiredFeature<IConnectionSocketFeature>().Socket.Shutdown(SocketShutdown.Send);
             return Results.Empty;
         });
 

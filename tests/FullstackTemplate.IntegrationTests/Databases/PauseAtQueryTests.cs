@@ -20,7 +20,8 @@ public class PauseAtQueryTests : TestBase
         // Act
         var read = dbContext.Tenants.TagWith("pause_test.tagged").IgnoreQueryFilters().CountAsync();
         await pause.ReachedAsync();
-        var finishedWhileHeld = await Task.WhenAny(read, Task.Delay(TimeSpan.FromMilliseconds(200))) == read;
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+        var finishedWhileHeld = read.IsCompleted;
         pause.Release();
 
         // Assert

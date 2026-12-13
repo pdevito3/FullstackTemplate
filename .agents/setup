@@ -17,11 +17,11 @@ step() {
 }
 
 # One SDK band, the same as CI (.github/workflows/ci.yml). A new band can add style errors.
-dotnet_channel="10.0.4xx"
+dotnet_channel="11.0.1xx"
 dotnet_root="$HOME/.dotnet"
 
 install_dotnet() {
-  if "$dotnet_root/dotnet" --list-sdks 2>/dev/null | grep -q '^10\.0\.4'; then
+  if "$dotnet_root/dotnet" --list-sdks 2>/dev/null | grep -q '^11\.0\.1'; then
     echo "The .NET SDK $dotnet_channel is installed."
     return
   fi

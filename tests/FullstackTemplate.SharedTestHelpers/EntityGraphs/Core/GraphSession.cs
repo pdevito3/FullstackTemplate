@@ -8,13 +8,11 @@ public sealed class GraphSession<TSeed>
     private readonly TimeProvider? time;
     private readonly DateTimeOffset frozenNow;
     private readonly List<object> entities = [];
-    private readonly Dictionary<object, object?> parents = new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<object> transients = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<object, Dictionary<object, object>> sequences = new(
-        ReferenceEqualityComparer.Instance
-    );
+    private readonly Dictionary<object, object?> parents = [with(ReferenceEqualityComparer.Instance)];
+    private readonly HashSet<object> transients = [with(ReferenceEqualityComparer.Instance)];
+    private readonly Dictionary<object, Dictionary<object, object>> sequences = [with(ReferenceEqualityComparer.Instance)];
     private readonly object[] seedEntities;
-    private readonly HashSet<object> owned = new(ReferenceEqualityComparer.Instance);
+    private readonly HashSet<object> owned = [with(ReferenceEqualityComparer.Instance)];
     private Exception? failure;
     private object[] lastStep = [];
     private int buildStarted;
@@ -189,7 +187,7 @@ public sealed class GraphSession<TSeed>
         };
         if (!sequences.TryGetValue(sequence, out var scopes))
         {
-            sequences.Add(sequence, scopes = new(ReferenceEqualityComparer.Instance));
+            sequences.Add(sequence, scopes = [with(ReferenceEqualityComparer.Instance)]);
         }
         if (!scopes.TryGetValue(scope, out var state))
         {

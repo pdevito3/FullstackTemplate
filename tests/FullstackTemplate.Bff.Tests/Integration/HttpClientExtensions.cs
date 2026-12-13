@@ -28,5 +28,5 @@ public static class HttpClientExtensions
         (await response.Content.ReadFromJsonAsync<EchoedRequest>(WebJson))!;
 
     public static async Task<JsonElement> ReadJsonAsync(this HttpResponseMessage response) =>
-        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+        JsonElement.Parse(await response.Content.ReadAsStringAsync());
 }

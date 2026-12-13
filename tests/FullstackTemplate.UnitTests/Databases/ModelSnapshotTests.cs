@@ -42,7 +42,8 @@ public class ModelSnapshotTests
         var scaffolder = provider.GetRequiredService<IMigrationsScaffolder>();
         var committedPath = Path.Combine(FindRepositoryRoot(), "FullstackTemplate.Server", snapshotPathInServer);
 
-        var scaffolded = ModelLines(scaffolder.ScaffoldMigration("Probe", "FullstackTemplate.Server").SnapshotCode);
+        var probe = scaffolder.ScaffoldMigration("Probe", "FullstackTemplate.Server");
+        var scaffolded = ModelLines(probe.SnapshotCode.Replace(probe.MigrationId, probe.PreviousMigrationId, StringComparison.Ordinal));
         var committed = ModelLines(File.ReadAllText(committedPath));
 
         var line = committed.Zip(scaffolded).TakeWhile(pair => pair.First == pair.Second).Count();

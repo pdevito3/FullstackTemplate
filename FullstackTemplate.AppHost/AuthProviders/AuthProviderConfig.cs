@@ -1,5 +1,7 @@
 namespace FullstackTemplate.AppHost.AuthProviders;
 
+using Aspire.Hosting.Dotnet;
+
 /// <summary>
 /// Configuration for an authentication provider.
 /// </summary>
@@ -96,7 +98,7 @@ public sealed record AuthProviderConfig
     /// Changes the BFF resource after the AppHost has given it the auth settings, for a provider that must change how
     /// the BFF starts or listens.
     /// </summary>
-    public Action<IResourceBuilder<ProjectResource>>? ConfigureBff { get; init; }
+    public Action<IResourceBuilder<DotnetProjectResource>>? ConfigureBff { get; init; }
 }
 
 /// <summary>

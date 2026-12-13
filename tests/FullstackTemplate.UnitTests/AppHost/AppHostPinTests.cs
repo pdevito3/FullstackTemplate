@@ -1,5 +1,6 @@
 namespace FullstackTemplate.UnitTests.AppHost;
 
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Aspire.Hosting.ApplicationModel;
@@ -18,9 +19,9 @@ public partial class AppHostPinTests
     {
         // Arrange
         var root = FindRepositoryRoot();
-        var sdk = XDocument.Load(Path.Combine(root, "FullstackTemplate.AppHost", "FullstackTemplate.AppHost.csproj"))
-            .Root!.Attribute("Sdk")!.Value;
-        var sdkVersion = sdk.Split('/')[1];
+        var config = JsonElement.Parse(File.ReadAllText(Path.Combine(root, "FullstackTemplate.AppHost", "aspire.config.json")));
+        var sdkVersion = config.GetProperty("sdk").GetProperty("version").GetString()
+            ?? throw new InvalidOperationException("aspire.config.json has no sdk.version.");
 
         // Act
         var otherVersions = XDocument.Load(Path.Combine(root, "Directory.Packages.props"))
@@ -31,8 +32,25 @@ public partial class AppHostPinTests
 
         // Assert
         otherVersions.ShouldBeEmpty(
-            $"Each Aspire.* package in Directory.Packages.props must have the version of {sdk} in FullstackTemplate.AppHost.csproj, or its -preview. " +
+            $"Each Aspire.* package in Directory.Packages.props must have the version {sdkVersion} in aspire.config.json, or its -preview. " +
             "Run `aspire update`, or set these packages to the SDK version");
+    }
+
+    [Test]
+    public void the_aspire_cli_has_the_version_of_the_apphost_sdk()
+    {
+        // Arrange
+        var root = FindRepositoryRoot();
+        var config = JsonElement.Parse(File.ReadAllText(Path.Combine(root, "FullstackTemplate.AppHost", "aspire.config.json")));
+        var sdkVersion = config.GetProperty("sdk").GetProperty("version").GetString();
+
+        // Act
+        var tools = JsonElement.Parse(File.ReadAllText(Path.Combine(root, "dotnet-tools.json")));
+        var cliVersion = tools.GetProperty("tools").GetProperty("aspire.cli").GetProperty("version").GetString();
+
+        // Assert
+        cliVersion.ShouldBe(sdkVersion,
+            "The aspire.cli tool in dotnet-tools.json must have the SDK version in aspire.config.json. Run `aspire update`");
     }
 
     [Test]

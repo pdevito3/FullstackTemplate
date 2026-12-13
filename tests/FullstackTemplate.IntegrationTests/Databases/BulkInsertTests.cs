@@ -206,5 +206,5 @@ public class BulkInsertTests : TestBase
         => Tenant.Create(new FakeTenantForCreation().RuleFor(t => t.Name, _ => name).Generate());
 
     private static string? NewValueOf(AuditEntry entry, string path)
-        => JsonDocument.Parse(entry.Data).RootElement.GetProperty(path).GetProperty("new").GetString();
+        => JsonElement.Parse(entry.Data).GetProperty(path).GetProperty("new").GetString();
 }

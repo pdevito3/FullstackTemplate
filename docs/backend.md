@@ -1,6 +1,6 @@
 # Backend
 
-`FullstackTemplate.Server` is the backend API. It uses .NET 10, CQRS with MediatR, and EF Core on PostgreSQL. The rules for each pattern are in `docs/backend/`.
+`FullstackTemplate.Server` is the backend API. It uses .NET 11, CQRS with MediatR, and EF Core on PostgreSQL. The rules for each pattern are in `docs/backend/`.
 
 ## Domain structure
 

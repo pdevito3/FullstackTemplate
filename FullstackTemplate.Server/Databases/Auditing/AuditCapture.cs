@@ -16,8 +16,8 @@ internal sealed class TrackedAggregates
 {
     private readonly AuditModel _model;
     private readonly Dictionary<(IEntityType Type, string Id), EntityEntry<BaseEntity>> _entries;
-    private readonly Dictionary<BaseEntity, EntityEntry<BaseEntity>?> _owners = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<BaseEntity, AuditSubject> _subjects = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<BaseEntity, EntityEntry<BaseEntity>?> _owners = [with(ReferenceEqualityComparer.Instance)];
+    private readonly Dictionary<BaseEntity, AuditSubject> _subjects = [with(ReferenceEqualityComparer.Instance)];
 
     private TrackedAggregates(AuditModel model, List<EntityEntry<BaseEntity>> entries)
     {

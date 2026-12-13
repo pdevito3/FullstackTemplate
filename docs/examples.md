@@ -57,7 +57,7 @@ The `new-feature` job of CI is in [scripts/ci/new-feature.cs](../scripts/ci/new-
 dotnet run scripts/ci/new-feature.cs
 ```
 
-The script works on a throwaway copy of the checkout, with your uncommitted changes in the copy. It does not change the checkout. A pass deletes the copy. A failure names the step and keeps the copy, for its logs and test reports. The script needs the .NET SDK band of CI (10.0.4xx), Docker, buf, and pnpm.
+The script works on a throwaway copy of the checkout, with your uncommitted changes in the copy. It does not change the checkout. A pass deletes the copy. A failure names the step and keeps the copy, for its logs and test reports. The script needs the .NET SDK band of CI (11.0.1xx), Docker, buf, and pnpm.
 
 <!-- example:start -->
 The `without-examples` job of CI runs the script, runs it again to prove that the second run changes nothing, and fails if an example name stays in a tracked file. Then it builds the app and runs all of the tests. The other CI jobs test the app with the examples.

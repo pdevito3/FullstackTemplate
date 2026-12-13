@@ -162,7 +162,7 @@ public class AuthProviderCatalogTests
         // Act
         var seed = Path.Combine(AppHostSourceDirectory(), "AuthProviders", name, "seed");
         var userIds = Directory.EnumerateFiles(seed, "*.json")
-            .Select(file => JsonDocument.Parse(File.ReadAllText(file)).RootElement)
+            .Select(file => JsonElement.Parse(File.ReadAllText(file)))
             .Where(realm => realm.TryGetProperty("users", out _))
             .SelectMany(realm => realm.GetProperty("users").EnumerateArray())
             .Select(user => user.GetProperty("id").GetString())

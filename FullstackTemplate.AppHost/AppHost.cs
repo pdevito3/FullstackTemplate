@@ -1,4 +1,5 @@
 using System.Globalization;
+using Aspire.Hosting.Dotnet;
 using FullstackTemplate.AppHost;
 using FullstackTemplate.AppHost.AuthProviders;
 using Serilog;
@@ -33,7 +34,7 @@ try
     var bffDb = postgres.AddDatabase("bffdb");
 
     // Each Server process migrates appdb at its start, so each one gets the database.
-    IResourceBuilder<ProjectResource> AddServer(string name) => builder.AddProject<Projects.FullstackTemplate_Server>(name)
+    IResourceBuilder<DotnetProjectResource> AddServer(string name) => builder.AddDotnetProject(name, "../FullstackTemplate.Server/FullstackTemplate.Server.csproj")
         .WithReference(appDb)
         .WaitFor(appDb)
         .WithHttpHealthCheck("/health")
@@ -47,7 +48,7 @@ try
 
     // SplitServer=true runs the jobs in a second Server process, as a split deploy does. The BFF and the other callers
     // keep calling server, which now serves the requests only.
-    IResourceBuilder<ProjectResource>? worker = null;
+    IResourceBuilder<DotnetProjectResource>? worker = null;
     if (SplitServer.IsOn(builder))
     {
         server.WithEnvironment("Server__Role", "Api");
@@ -59,7 +60,7 @@ try
             .WithEndpoint("grpc", endpoint => endpoint.Port = 24718, createIfNotExists: false)
             .WithParentRelationship(server);
     }
-    IResourceBuilder<ProjectResource>[] servers = worker is null ? [server] : [server, worker];
+    IResourceBuilder<DotnetProjectResource>[] servers = worker is null ? [server] : [server, worker];
 
     // S3 object storage. Floci emulates S3 in a local run only. A published server gets the S3 of its cloud and its
     // bucket from the deploy, not an emulator with test credentials. The browser loads the presigned URLs of the
@@ -91,7 +92,7 @@ try
         .WithEndpoint("http", endpoint => endpoint.Port = 24710)
         .WithPnpm();
 
-    var bff = builder.AddProject<Projects.FullstackTemplate_Bff>("bff")
+    var bff = builder.AddDotnetProject("bff", "../FullstackTemplate.Bff/FullstackTemplate.Bff.csproj")
         .WithReference(bffDb)
         .WaitFor(bffDb)
         .WithReference(server)
@@ -158,6 +159,7 @@ try
 
     // Labcoat finds the test projects of the solution and shows a web UI to run them. Aspire tests and publish skip it.
     builder.AddLabcoat("tests")
+        .WithEnvironment("DOTNET_ROLL_FORWARD", "Major")
         .WithHostPort(24705);
 
     builder.Build().Run();

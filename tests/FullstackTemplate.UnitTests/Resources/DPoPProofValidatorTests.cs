@@ -21,7 +21,7 @@ public class DPoPProofValidatorTests
             """;
 
         // Act
-        var (key, error) = DPoPProofValidator.ReadPublicKey(JsonDocument.Parse(jwk).RootElement);
+        var (key, error) = DPoPProofValidator.ReadPublicKey(JsonElement.Parse(jwk));
 
         // Assert
         error.ShouldBeNull();

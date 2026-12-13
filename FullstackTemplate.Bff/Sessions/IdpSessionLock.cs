@@ -51,7 +51,7 @@ public static class IdpSessionLock
             : TakeAsync(dbContext, SubjectKey, subjectId!, cancellationToken);
 
     private static Task<int> TakeAsync(BffDbContext dbContext, int kind, string value, CancellationToken cancellationToken) =>
-        dbContext.Database.ExecuteSqlInterpolatedAsync(
+        dbContext.Database.ExecuteSqlAsync(
             $"""
             -- bff_idp_session.lock
             SELECT set_config('idle_in_transaction_session_timeout', {$"{(long)IdleInTransactionLimit.TotalMilliseconds}ms"}, true),

@@ -23,15 +23,17 @@ using Shouldly;
 /// </summary>
 public class TenantLockTests
 {
-    private static readonly HashSet<string> AddMethods = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> AddMethods =
+    [
+        with(StringComparer.Ordinal),
         "Add", "AddAsync", "AddRange", "AddRangeAsync", nameof(AppDbContext.BulkInsertAsync),
-    };
+    ];
 
-    private static readonly HashSet<string> SaveMethods = new(StringComparer.Ordinal)
-    {
+    private static readonly HashSet<string> SaveMethods =
+    [
+        with(StringComparer.Ordinal),
         nameof(AppDbContext.SaveChanges), nameof(AppDbContext.SaveChangesAsync),
-    };
+    ];
 
     // An add of an object, such as the AddRange of the context, has no entity type in the IL, so it can add a root.
     private static readonly string UntypedEntity = typeof(object).FullName!;

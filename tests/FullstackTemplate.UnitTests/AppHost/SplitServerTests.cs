@@ -2,6 +2,7 @@ namespace FullstackTemplate.UnitTests.AppHost;
 
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.Dotnet;
 using Aspire.Hosting.Testing;
 using FullstackTemplate.AppHost;
 using Shouldly;
@@ -43,7 +44,9 @@ public class SplitServerTests
         // Act
         await using var builder = await CreateAsync(Split);
         var worker = await EnvironmentOfAsync(builder, SplitServer.WorkerName);
-        var waits = Resource(builder, SplitServer.WorkerName).Annotations.OfType<WaitAnnotation>().Select(wait => wait.Resource.Name);
+        var waits = Resource(builder, SplitServer.WorkerName).Annotations.OfType<WaitAnnotation>()
+            .Where(wait => !IsHidden(wait.Resource))
+            .Select(wait => wait.Resource.Name);
 
         // Assert
         worker.ShouldContainKey("ConnectionStrings__appdb");
@@ -88,8 +91,11 @@ public class SplitServerTests
     private static Task<IDistributedApplicationTestingBuilder> CreateAsync(params string[] args) =>
         DistributedApplicationTestingBuilder.CreateAsync(typeof(Isolation), args, (options, _) => options.DisableDashboard = true);
 
-    private static ProjectResource Resource(IDistributedApplicationTestingBuilder builder, string name) =>
-        builder.Resources.OfType<ProjectResource>().Single(resource => resource.Name == name);
+    private static DotnetProjectResource Resource(IDistributedApplicationTestingBuilder builder, string name) =>
+        builder.Resources.OfType<DotnetProjectResource>().Single(resource => resource.Name == name);
+
+    // Aspire adds hidden resources of its own, such as the shared build of the .NET projects.
+    private static bool IsHidden(IResource resource) => resource.Annotations.OfType<HiddenAnnotation>().Any();
 
     // The callbacks only add values. The test resolves no endpoint and no connection string.
     private static async Task<Dictionary<string, object>> EnvironmentOfAsync(IDistributedApplicationTestingBuilder builder, string name)

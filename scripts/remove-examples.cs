@@ -89,7 +89,11 @@ internal sealed partial class AppRepo(string root)
 
         """;
 
-    private static readonly HashSet<string> ExampleFolderNames = new(StringComparer.Ordinal) { "Examples", "examples", "(examples)" };
+    private static readonly HashSet<string> ExampleFolderNames =
+    [
+        with(StringComparer.Ordinal),
+        "Examples", "examples", "(examples)",
+    ];
 
     public string Name => Path.GetFileNameWithoutExtension(
         Directory.GetFiles(root, "*.slnx") is [var solution]
@@ -163,13 +167,26 @@ internal sealed partial class AppRepo(string root)
     public void WriteModelSnapshot()
     {
         var server = $"{Name}.Server";
+        var migrations = Path.Combine(root, server, "Databases", "Migrations");
+        var snapshot = Path.Combine(migrations, "AppDbContextModelSnapshot.cs");
+
         RunEf("migrations", "add", SnapshotMigration, "--context", "AppDbContext",
             "--project", server, "--startup-project", server, "--output-dir", "Databases/Migrations");
 
-        var migrations = Path.Combine(root, server, "Databases", "Migrations");
-        foreach (var file in Directory.GetFiles(migrations, $"*_{SnapshotMigration}.cs")
-                     .Concat(Directory.GetFiles(migrations, $"*_{SnapshotMigration}.Designer.cs")))
+        var temporary = Directory.GetFiles(migrations, $"*_{SnapshotMigration}.cs")
+            .Concat(Directory.GetFiles(migrations, $"*_{SnapshotMigration}.Designer.cs"))
+            .ToList();
+        foreach (var file in temporary)
             File.Delete(file);
+
+        // EF Core 11 records the migration ID in the snapshot. The temporary migration never ships, so the snapshot names
+        // the newest migration that is left after the examples go.
+        var temporaryId = Path.GetFileNameWithoutExtension(temporary.Single(file => !file.EndsWith(".Designer.cs", StringComparison.Ordinal)));
+        var lastId = Directory.GetFiles(migrations, "*.cs", SearchOption.AllDirectories)
+            .Select(file => Path.GetFileNameWithoutExtension(file))
+            .Where(name => MigrationIdPattern().IsMatch(name))
+            .Max(StringComparer.Ordinal) ?? throw new RemovalException($"The script found no migration in {migrations}.");
+        File.WriteAllText(snapshot, File.ReadAllText(snapshot).Replace(temporaryId, lastId, StringComparison.Ordinal));
     }
 
     public void WriteGeneratedFiles()
@@ -278,6 +295,9 @@ internal sealed partial class AppRepo(string root)
 
     [GeneratedRegex(MarkerStart + @"(?:start|end)\b[^\n]*", RegexOptions.Multiline)]
     private static partial Regex MarkerLinePattern();
+
+    [GeneratedRegex(@"^\d{14}_\w+$")]
+    private static partial Regex MigrationIdPattern();
 }
 
 internal sealed class RemovalException(string message) : Exception(message);

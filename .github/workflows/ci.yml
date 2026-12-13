@@ -38,7 +38,7 @@ jobs:
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: 10.0.4xx # One SDK band. A new band can add style errors, so move to it in its own PR.
+          dotnet-version: 11.0.1xx # One SDK band. A new band can add style errors, so move to it in its own PR.
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -170,7 +170,7 @@ jobs:
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: 10.0.4xx # One SDK band. A new band can add style errors, so move to it in its own PR.
+          dotnet-version: 11.0.1xx # One SDK band. A new band can add style errors, so move to it in its own PR.
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -337,7 +337,7 @@ jobs:
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: 10.0.4xx # One SDK band. A new band can add style errors, so move to it in its own PR.
+          dotnet-version: 11.0.1xx # One SDK band. A new band can add style errors, so move to it in its own PR.
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -398,7 +398,7 @@ jobs:
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: 10.0.4xx # One SDK band. A new band can add style errors, so move to it in its own PR.
+          dotnet-version: 11.0.1xx # One SDK band. A new band can add style errors, so move to it in its own PR.
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
@@ -479,7 +479,7 @@ jobs:
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: 10.0.4xx # One SDK band. A new band can add style errors, so move to it in its own PR.
+          dotnet-version: 11.0.1xx # One SDK band. A new band can add style errors, so move to it in its own PR.
 
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:

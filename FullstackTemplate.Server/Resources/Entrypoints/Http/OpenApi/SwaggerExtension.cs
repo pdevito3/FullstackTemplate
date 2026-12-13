@@ -41,6 +41,9 @@ public static class SwaggerExtension
 
         void ConfigureDocument(OpenApiOptions options)
         {
+            // Kubb cannot validate OpenAPI 3.2 documents.
+            options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_1;
+
             // ProducesValidationProblem declares HttpValidationProblemDetails. The contract keeps the name
             // ValidationProblemDetails, which it had with MVC. The two types have the same JSON shape.
             options.CreateSchemaReferenceId = type => type.Type == typeof(HttpValidationProblemDetails)

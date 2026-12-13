@@ -105,7 +105,7 @@ public sealed class DerivedEntityTests : IAsyncDisposable
     }
 
     private static List<string> Paths(AuditEntry entry)
-        => JsonDocument.Parse(entry.Data).RootElement.EnumerateObject().Select(p => p.Name).ToList();
+        => JsonElement.Parse(entry.Data).EnumerateObject().Select(p => p.Name).ToList();
 
     private async Task<AppDbContext> CreateContextAsync(string mappingStrategy)
     {

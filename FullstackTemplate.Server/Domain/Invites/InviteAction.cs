@@ -1,7 +1,7 @@
 namespace FullstackTemplate.Server.Domain.Invites;
 
-using Ardalis.SmartEnum;
 using Exceptions;
+using LeanEnum;
 using Users;
 
 /// <summary>

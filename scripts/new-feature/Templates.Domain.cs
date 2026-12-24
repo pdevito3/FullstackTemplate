@@ -229,8 +229,8 @@ internal static partial class Templates
         return $$"""
             namespace {{n.Ns}};
 
-            using Ardalis.SmartEnum;
             using Exceptions;
+            using LeanEnum;
             using Users;
 
             /// <summary>

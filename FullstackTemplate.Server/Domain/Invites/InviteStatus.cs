@@ -1,7 +1,7 @@
 namespace FullstackTemplate.Server.Domain.Invites;
 
-using Ardalis.SmartEnum;
 using Exceptions;
+using LeanEnum;
 
 /// <summary>
 /// The stored state of an invite. Expired is not a state: <see cref="Invite.IsExpiredAt(DateTimeOffset)"/> computes it from the expiry.

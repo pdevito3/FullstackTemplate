@@ -1,7 +1,7 @@
 namespace FullstackTemplate.Server.Domain.Agents;
 
-using Ardalis.SmartEnum;
 using Exceptions;
+using LeanEnum;
 
 /// <summary>How the server reads a token of the client of an agent. The column holds "delegated" or "machine".</summary>
 public partial class AgentMode : ValueObject, IFixedNames

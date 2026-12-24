@@ -42,7 +42,7 @@ public partial class UserMessageAnalyzerTests
                         public const string ReadUsers = "read_users";
                     }
 
-                    private sealed class GrantEnum(string name, int value) : Ardalis.SmartEnum.SmartEnum<GrantEnum>(name, value)
+                    private sealed class GrantEnum(string name, int value) : LeanEnum.SmartEnum<GrantEnum>(name, value)
                     {
                         public static readonly GrantEnum ManageUsers = new("manage_users", 0);
                         public static readonly GrantEnum ReadUsers = new(Names.ReadUsers, 1);
@@ -70,7 +70,7 @@ public partial class UserMessageAnalyzerTests
                             ? parsed
                             : throw new ValidationException(requestField, $"Invalid defect severity: {value}. Use Critical or Minor.");
 
-                    private sealed class SeverityEnum(string name, int value) : Ardalis.SmartEnum.SmartEnum<SeverityEnum>(name, value)
+                    private sealed class SeverityEnum(string name, int value) : LeanEnum.SmartEnum<SeverityEnum>(name, value)
                     {
                         public static readonly SeverityEnum Critical = new("Critical", 0);
                         public static readonly SeverityEnum Minor = new("Minor", 1);
@@ -160,7 +160,7 @@ public partial class UserMessageAnalyzerTests
                             throw new ValidationException("status", $"The visit is already {status}.");
                     }
 
-                    private sealed class StatusEnum(string name, int value) : Ardalis.SmartEnum.SmartEnum<StatusEnum>(name, value)
+                    private sealed class StatusEnum(string name, int value) : LeanEnum.SmartEnum<StatusEnum>(name, value)
                     {
                         public static readonly StatusEnum CheckedIn = new("CheckedIn", 0);
                     }

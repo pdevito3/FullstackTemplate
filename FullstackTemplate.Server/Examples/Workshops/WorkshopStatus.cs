@@ -1,8 +1,8 @@
 namespace FullstackTemplate.Server.Examples.Workshops;
 
-using Ardalis.SmartEnum;
 using Domain;
 using Exceptions;
+using LeanEnum;
 
 public partial class WorkshopStatus : ValueObject, IFixedNames
 {

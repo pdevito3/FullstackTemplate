@@ -1,7 +1,7 @@
 namespace FullstackTemplate.Server.Domain.Users;
 
-using Ardalis.SmartEnum;
 using Exceptions;
+using LeanEnum;
 
 /// <summary>
 /// A command that a caller can send for a user record. Each action names the permissions that it needs, so

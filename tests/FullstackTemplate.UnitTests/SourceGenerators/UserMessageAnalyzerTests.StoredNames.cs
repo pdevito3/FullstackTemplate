@@ -64,7 +64,7 @@ public partial class UserMessageAnalyzerTests
 
                     private static IEnumerable<string> Names() => GradeEnum.List.Select(x => x.Name);
 
-                    private sealed class GradeEnum(string name, int value, string label) : Ardalis.SmartEnum.SmartEnum<GradeEnum>(name, value)
+                    private sealed class GradeEnum(string name, int value, string label) : LeanEnum.SmartEnum<GradeEnum>(name, value)
                     {
                         public static readonly GradeEnum FirstGrade = new("FirstGrade", 0, "first grade");
 
@@ -85,7 +85,7 @@ public partial class UserMessageAnalyzerTests
 
                     public static void Pick() => throw new ValidationException("level", $"Use one of {string.Join(", ", Level.ListNames())}.");
 
-                    private sealed class LevelEnum(string name, int value) : Ardalis.SmartEnum.SmartEnum<LevelEnum>(name, value);
+                    private sealed class LevelEnum(string name, int value) : LeanEnum.SmartEnum<LevelEnum>(name, value);
                 }
             }
             """);
@@ -144,7 +144,7 @@ public partial class UserMessageAnalyzerTests
                         throw new ForbiddenAccessException(message);
                     }
 
-                    private sealed class KindEnum(string name, int value, string label) : Ardalis.SmartEnum.SmartEnum<KindEnum>(name, value)
+                    private sealed class KindEnum(string name, int value, string label) : LeanEnum.SmartEnum<KindEnum>(name, value)
                     {
                         public static readonly KindEnum LateCancellation = new("LateCancellation", 0, "late cancellation");
 

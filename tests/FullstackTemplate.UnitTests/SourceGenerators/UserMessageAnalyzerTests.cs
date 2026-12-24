@@ -17,7 +17,7 @@ public partial class UserMessageAnalyzerTests
     private const string Fix = """Name it as the screen names it, for example "You cannot manage users." See docs/messages.md.""";
 
     private const string Domain = """
-        namespace Ardalis.SmartEnum
+        namespace LeanEnum
         {
             public abstract class SmartEnum<TEnum>(string name, int value)
             {
@@ -65,7 +65,7 @@ public partial class UserMessageAnalyzerTests
 
                 public string Value => _status.Name;
 
-                private sealed class StatusEnum(string name, int value) : Ardalis.SmartEnum.SmartEnum<StatusEnum>(name, value)
+                private sealed class StatusEnum(string name, int value) : LeanEnum.SmartEnum<StatusEnum>(name, value)
                 {
                     public static readonly StatusEnum Scheduled = new("Scheduled", 0);
                 }

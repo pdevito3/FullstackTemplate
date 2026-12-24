@@ -1,6 +1,5 @@
 namespace FullstackTemplate.UnitTests.Docs;
 
-using Ardalis.SmartEnum;
 using FullstackTemplate.Server.Databases;
 using FullstackTemplate.Server.Databases.EntityConfigurations;
 using FullstackTemplate.Server.Domain;
@@ -12,6 +11,7 @@ using FullstackTemplate.Server.Exceptions;
 using FullstackTemplate.Server.Resources.Entrypoints.Http;
 using FullstackTemplate.Server.Resources.Storage;
 using FullstackTemplate.SharedTestHelpers.Fakes.Attachments;
+using LeanEnum;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;

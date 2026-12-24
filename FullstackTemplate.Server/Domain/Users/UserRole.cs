@@ -1,7 +1,7 @@
 namespace FullstackTemplate.Server.Domain.Users;
 
-using Ardalis.SmartEnum;
 using Exceptions;
+using LeanEnum;
 
 public partial class UserRole : ValueObject, IFixedNames
 {

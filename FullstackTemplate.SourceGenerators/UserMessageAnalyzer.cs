@@ -556,7 +556,7 @@ public sealed class UserMessageAnalyzer : DiagnosticAnalyzer
 		private static bool IsIdName(string? name)
 			=> name is not null && (name is "id" or "Id" || (name.Length > 2 && name.EndsWith("Id", StringComparison.Ordinal)));
 
-		// A value object with a fixed set of names, or an Ardalis SmartEnum
+		// A value object with a fixed set of names, or a SmartEnum
 		private static bool IsFixedName(ITypeSymbol? type)
 		{
 			if (type is null)

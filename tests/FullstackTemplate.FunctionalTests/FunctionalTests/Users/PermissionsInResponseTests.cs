@@ -31,7 +31,7 @@ public class PermissionsInResponseTests : TestBase
     {
         [Name(typeof(AddUser.Command))] = async a =>
         {
-            var dto = new FakeUserForCreationDto().Generate() with { Role = UserRole.Admin().Value };
+            var dto = FakeUserForCreationDto.New.Create() with { Role = UserRole.Admin().Value };
             var user = await ReadAsync<UserDto>(
                 await a.Client.PostJsonRequestAsync(ApiRoutes.Users.Create, dto), HttpStatusCode.Created);
             return Returned.OfUser(user);
@@ -39,7 +39,7 @@ public class PermissionsInResponseTests : TestBase
         [Name(typeof(UpdateUser.Command))] = async a =>
         {
             var target = await a.AddUserAsync(UserRole.User(), Permission.ReadUsers(), Permission.ReadAgents());
-            var dto = new FakeUserForUpdateDto().Generate() with { Version = target.Version };
+            var dto = FakeUserForUpdateDto.New.Create() with { Version = target.Version };
             return Returned.OfUser(await ReadAsync<UserDto>(
                 await a.Client.PutJsonRequestAsync(ApiRoutes.Users.Put(target.Id), dto)));
         },
@@ -82,7 +82,7 @@ public class PermissionsInResponseTests : TestBase
         },
         [Name(typeof(InitiateUserAndTenant.Command))] = async a =>
         {
-            var dto = new FakeInitiateUserAndTenantDto().Generate() with { Role = UserRole.Admin().Value };
+            var dto = FakeInitiateUserAndTenantDto.New.Create() with { Role = UserRole.Admin().Value };
             a.Client.SignInAsAppUser(dto.Identifier);
             var initiated = await ReadAsync<InitiateUserAndTenantResponseDto>(
                 await a.Client.PostJsonRequestAsync(ApiRoutes.Users.Initiate, dto), HttpStatusCode.Created);
@@ -93,11 +93,11 @@ public class PermissionsInResponseTests : TestBase
             var token = await a.AddInviteAsync(UserRole.Admin());
             a.Client.SignInAsAppUser(Guid.NewGuid().ToString());
             return Returned.OfUser(await ReadAsync<UserDto>(await a.Client.PostJsonRequestAsync(
-                ApiRoutes.Invites.Claim, new FakeClaimInviteDto(token).Generate()), HttpStatusCode.Created));
+                ApiRoutes.Invites.Claim, FakeClaimInviteDto.New.WithToken(token).Create()), HttpStatusCode.Created));
         },
         [Name(typeof(AddAgent.Command))] = async a =>
         {
-            var dto = new FakeAgentForCreationDto().Generate() with
+            var dto = FakeAgentForCreationDto.New.Create() with
             {
                 Permissions = [Permission.Names.ReadUsers, Permission.Names.ReadAgents],
             };

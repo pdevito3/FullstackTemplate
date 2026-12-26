@@ -25,7 +25,7 @@ public class WorkshopCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         var added = await testingServiceScope.SendAsync(
-            new AddVenue.Command(new FakeVenueForCreationDto().Generate() with { TimeZone = "Pacific/Tongatapu" }));
+            new AddVenue.Command(FakeVenueForCreationDto.New.Create() with { TimeZone = "Pacific/Tongatapu" }));
 
         // Act
         var venue = await testingServiceScope.ExecuteDbContextAsync(db => db.Venues.AsNoTracking().GetById(added.Id));
@@ -45,7 +45,7 @@ public class WorkshopCommandTests : TestBase
 
         // Act
         var added = await testingServiceScope.SendAsync(
-            new AddWorkshop.Command(new FakeWorkshopForCreationDto(venue.Id).Generate()));
+            new AddWorkshop.Command(FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create()));
 
         // Assert
         added.Status.ShouldBe("Draft");
@@ -64,7 +64,7 @@ public class WorkshopCommandTests : TestBase
 
         // Act
         var act = () => testingServiceScope.SendAsync(
-            new AddWorkshop.Command(new FakeWorkshopForCreationDto(otherVenue.Id).Generate()));
+            new AddWorkshop.Command(FakeWorkshopForCreationDto.New.WithVenueId(otherVenue.Id).Create()));
 
         // Assert
         var refusal = await act.ShouldThrowAsync<ValidationException>();
@@ -79,7 +79,7 @@ public class WorkshopCommandTests : TestBase
 
         // Act
         var act = () => testingServiceScope.SendAsync(
-            new AddWorkshop.Command(new FakeWorkshopForCreationDto("ven_a\0b").Generate()));
+            new AddWorkshop.Command(FakeWorkshopForCreationDto.New.WithVenueId("ven_a\0b").Create()));
 
         // Assert
         var refusal = await act.ShouldThrowAsync<ValidationException>();
@@ -248,7 +248,7 @@ public class WorkshopCommandTests : TestBase
 
         // Act
         var added = await testingServiceScope.SendAsync(
-            new AddWorkshop.Command(new FakeWorkshopForCreationDto(venue.Id).Generate()));
+            new AddWorkshop.Command(FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create()));
 
         // Assert
         added.OrganizerId.ShouldBe(seed.User.Id);

@@ -50,7 +50,7 @@ public sealed class RaceRetryBehaviorTests : IDisposable
             trackedAtEachRun.Add(dbContext.ChangeTracker.Entries().Count());
             if (trackedAtEachRun.Count == 1)
             {
-                dbContext.Add(Tenant.Create(new FakeTenantForCreation().Generate()));
+                dbContext.Add(Tenant.Create(FakeTenantForCreation.New.Create()));
                 throw new StaleVersionException();
             }
             return Task.FromResult("saved");

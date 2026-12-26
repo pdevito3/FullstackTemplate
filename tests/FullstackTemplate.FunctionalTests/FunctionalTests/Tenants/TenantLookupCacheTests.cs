@@ -67,7 +67,7 @@ public class TenantLookupCacheTests : TestBase
     public async Task user_who_starts_a_tenant_after_a_cached_miss_can_get_the_tenant()
     {
         // Arrange
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
         FactoryClient.SignInAsAppUser(dto.Identifier);
         var miss = await FactoryClient.GetRequestAsync($"{ApiRoutes.Tenants.GetList}?pageSize=500");
         (await miss.Content.ReadFromJsonAsync<List<object>>()).ShouldNotBeNull().ShouldBeEmpty();
@@ -128,10 +128,10 @@ public class TenantLookupCacheTests : TestBase
 
         // Act
         SignInAs(removed);
-        var dto = new FakeInitiateUserAndTenantDto()
-            .RuleFor(x => x.Identifier, _ => removed.Identifier)
-            .RuleFor(x => x.Role, _ => "Admin")
-            .Generate();
+        var dto = FakeInitiateUserAndTenantDto.New
+            .WithIdentifier(removed.Identifier)
+            .WithRole("Admin")
+            .Create();
         var initiated = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, dto);
 
         // Assert

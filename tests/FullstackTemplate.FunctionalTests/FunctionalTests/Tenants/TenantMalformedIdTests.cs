@@ -1,11 +1,11 @@
 namespace FullstackTemplate.FunctionalTests.FunctionalTests.Tenants;
 
 using System.Net;
-using Bogus;
 using Shouldly;
 using FullstackTemplate.Server.Domain.Tenants;
 using FullstackTemplate.Server.Domain.Users;
 using FullstackTemplate.SharedTestHelpers.Fakes.Tenant;
+using LeanFake;
 using TestUtilities;
 
 public class TenantMalformedIdTests : TestBase
@@ -56,7 +56,7 @@ public class TenantMalformedIdTests : TestBase
     private Task<HttpResponseMessage> SendAsync(string method, string id, uint version) => method switch
     {
         "GET" => FactoryClient.GetRequestAsync(ApiRoutes.Tenants.GetRecord(id)),
-        "PUT" => FactoryClient.PutJsonRequestAsync(ApiRoutes.Tenants.Put(id), new { name = TenantRules.Name(new Faker()), version }),
+        "PUT" => FactoryClient.PutJsonRequestAsync(ApiRoutes.Tenants.Put(id), new { name = TenantRules.Name(Gen.Shared), version }),
         "DELETE" => FactoryClient.DeleteRequestAsync(ApiRoutes.Tenants.Delete(id)),
         _ => throw new ArgumentOutOfRangeException(nameof(method), method, null),
     };
@@ -69,7 +69,7 @@ public class TenantMalformedIdTests : TestBase
 
     private static async Task<Tenant> AddTenantAsync()
     {
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await InsertAsync(tenant);
         return tenant;
     }

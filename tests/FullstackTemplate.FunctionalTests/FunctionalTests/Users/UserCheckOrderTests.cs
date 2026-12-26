@@ -18,7 +18,7 @@ public class UserCheckOrderTests : TestBase
     {
         // Arrange
         await AddUserAsync("User");
-        var dto = new FakeUserForUpdateDto().Generate();
+        var dto = FakeUserForUpdateDto.New.Create();
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(UnknownUserId()),
@@ -38,7 +38,7 @@ public class UserCheckOrderTests : TestBase
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(UnknownUserId()),
-            new FakeUserForUpdateDto().Generate() with { Version = 1 });
+            FakeUserForUpdateDto.New.Create() with { Version = 1 });
 
         // Assert
         result.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
@@ -68,7 +68,7 @@ public class UserCheckOrderTests : TestBase
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(UnknownUserId()),
-            new FakeUserForUpdateDto().Generate() with { FirstName = " ", Version = 1 });
+            FakeUserForUpdateDto.New.Create() with { FirstName = " ", Version = 1 });
 
         // Assert
         result.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -80,12 +80,12 @@ public class UserCheckOrderTests : TestBase
         // Arrange
         var admin = await AddUserAsync("Admin");
         var first = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(admin.Id),
-            new FakeUserForUpdateDto().Generate() with { Version = admin.Version });
+            FakeUserForUpdateDto.New.Create() with { Version = admin.Version });
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(admin.Id),
-            new FakeUserForUpdateDto().Generate() with { FirstName = " ", Version = admin.Version });
+            FakeUserForUpdateDto.New.Create() with { FirstName = " ", Version = admin.Version });
 
         // Assert
         result.StatusCode.ShouldBe(HttpStatusCode.Conflict);

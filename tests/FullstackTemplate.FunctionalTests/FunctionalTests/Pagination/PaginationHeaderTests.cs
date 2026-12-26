@@ -30,10 +30,10 @@ public class PaginationHeaderTests : TestBase
     public async Task user_list_endpoint_sends_pagination_header_with_the_expected_shape()
     {
         // Arrange
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await InsertAsync(tenant);
         var users = Enumerable.Range(0, 2)
-            .Select(_ => User.Create(new FakeUserForCreation().RuleFor(u => u.TenantId, tenant.Id).Generate()))
+            .Select(_ => User.Create(FakeUserForCreation.New.WithTenantId(tenant.Id).Create()))
             .ToArray();
         users[0].AddPermission(Permission.ReadUsers());
         await InsertAsync(users);
@@ -54,7 +54,7 @@ public class PaginationHeaderTests : TestBase
         // That caller sees the tenants of other tests too, so a filter on a unique name keeps them out.
         var marker = Guid.NewGuid().ToString("N");
         var tenants = Enumerable.Range(0, 2)
-            .Select(i => Tenant.Create(new FakeTenantForCreation().RuleFor(t => t.Name, _ => $"Tenant {marker} {i}").Generate()))
+            .Select(i => Tenant.Create(FakeTenantForCreation.New.WithName($"Tenant {marker} {i}").Create()))
             .ToArray();
         await InsertAsync(tenants);
         FactoryClient.SetFakeBearerToken(new Dictionary<string, object>

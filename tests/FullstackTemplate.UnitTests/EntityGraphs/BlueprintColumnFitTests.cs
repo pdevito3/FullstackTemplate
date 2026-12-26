@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 using Shouldly;
 
 /// <summary>
-/// A fake text that is too long for its column fails only when Bogus picks a long value, so a test fails at random. The
+/// A fake text that is too long for its column fails only when LeanFake picks a long value, so a test fails at random. The
 /// rule builds each blueprint many times and checks each text that a write sends against the length of its column in
 /// the EF model. Postgres counts characters, so the rule counts runes, not UTF-16 units.
 /// </summary>
@@ -62,7 +62,7 @@ public class BlueprintColumnFitTests
         // Assert
         tooLong.ShouldBeEmpty(
             "Make the rule in SharedTestHelpers/Fakes/*Rules.cs give a value that fits the column, for example " +
-            "f.Lorem.Letter(n) or a cut with [..Math.Min(text.Length, Entity.NameMaxLength)].");
+            "g.Lorem.Letter(n) or a cut with [..Math.Min(text.Length, Entity.NameMaxLength)].");
     }
 
     private static IEnumerable<(string Blueprint, Func<BaseEntity[]> Build)> Blueprints()

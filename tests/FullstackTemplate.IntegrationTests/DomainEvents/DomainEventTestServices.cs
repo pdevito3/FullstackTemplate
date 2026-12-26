@@ -41,9 +41,9 @@ public static class DomainEventTestServices
         return await read(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
-    public static User NewUser(string tenantId, string identifier) => User.Create(new FakeUserForCreation()
-        .RuleFor(u => u.TenantId, _ => tenantId)
-        .RuleFor(u => u.Identifier, _ => identifier)
-        .RuleFor(u => u.Role, _ => "User")
-        .Generate());
+    public static User NewUser(string tenantId, string identifier) => User.Create(FakeUserForCreation.New
+        .WithTenantId(tenantId)
+        .WithIdentifier(identifier)
+        .WithRole("User")
+        .Create());
 }

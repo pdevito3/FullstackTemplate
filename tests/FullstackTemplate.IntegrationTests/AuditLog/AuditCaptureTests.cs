@@ -29,7 +29,7 @@ public class AuditCaptureTests : TestBase
     {
         // Arrange
         var scope = new TestingServiceScope();
-        var dto = new FakeUserForCreationDto().Generate() with { Role = UserRole.Admin().Value };
+        var dto = FakeUserForCreationDto.New.Create() with { Role = UserRole.Admin().Value };
 
         // Act
         var user = await scope.SendAsync(new AddUser.Command(dto));
@@ -254,7 +254,7 @@ public class AuditCaptureTests : TestBase
     public async Task system_work_records_no_actor_and_no_request()
     {
         // Arrange
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await using var system = TestFixture.BaseScopeFactory.CreateSystemScope();
         var db = system.ServiceProvider.GetRequiredService<AppDbContext>();
 
@@ -348,7 +348,7 @@ public class AuditCaptureTests : TestBase
     public async Task audit_entries_refuse_a_change_of_a_written_row(string sql)
     {
         // Arrange
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await using (var system = TestFixture.BaseScopeFactory.CreateSystemScope())
         {
             var db = system.ServiceProvider.GetRequiredService<AppDbContext>();

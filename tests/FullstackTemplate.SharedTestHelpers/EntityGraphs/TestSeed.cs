@@ -14,8 +14,8 @@ public sealed record TestSeed(Tenant Tenant, User User)
 {
     public static TestSeed Generate()
     {
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
-        var user = User.Create(new FakeUserForCreation().Generate() with { TenantId = tenant.Id, Role = UserRole.Admin() });
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
+        var user = User.Create(FakeUserForCreation.New.Create() with { TenantId = tenant.Id, Role = UserRole.Admin() });
         return new TestSeed(tenant, user);
     }
 }

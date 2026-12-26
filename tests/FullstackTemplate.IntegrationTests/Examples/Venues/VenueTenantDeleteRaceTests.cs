@@ -36,7 +36,7 @@ public class VenueTenantDeleteRaceTests : TestBase
         // Act
         var delete = underTest.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.ReachedAsync();
-        var add = rival.SendAsync(new AddVenue.Command(new FakeVenueForCreationDto().Generate()));
+        var add = rival.SendAsync(new AddVenue.Command(FakeVenueForCreationDto.New.Create()));
         await pause.WaitUntilBlockedAsync(add);
         pause.Release();
 
@@ -63,7 +63,7 @@ public class VenueTenantDeleteRaceTests : TestBase
         rival.SetUserWithDefaults(identifier: admin.Identifier);
 
         // Act
-        var add = underTest.SendAsync(new AddVenue.Command(new FakeVenueForCreationDto().Generate()));
+        var add = underTest.SendAsync(new AddVenue.Command(FakeVenueForCreationDto.New.Create()));
         await pause.ReachedAsync();
         var delete = rival.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.WaitUntilBlockedAsync(delete);

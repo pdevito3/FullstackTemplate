@@ -25,7 +25,7 @@ public class InviteAuditAndTenantDeleteTests : TestBase
         reader.AddPermissions([Permission.ReadAuditLog()]);
         await graph.BuildAsync();
         var added = await new TestingServiceScope().SendAsync(new AddInvite.Command(
-            new FakeInviteForCreationDto().Generate() with { Role = UserRole.User().Value, Email = "ada@example.com" }));
+            FakeInviteForCreationDto.New.Create() with { Role = UserRole.User().Value, Email = "ada@example.com" }));
         var readerScope = new TestingServiceScope();
         readerScope.SetUserWithDefaults(identifier: reader.Identifier);
 

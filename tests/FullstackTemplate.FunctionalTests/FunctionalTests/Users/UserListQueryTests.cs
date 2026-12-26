@@ -102,17 +102,17 @@ public class UserListQueryTests : TestBase
     public async Task list_with_no_sort_returns_the_users_by_last_name_then_first_name()
     {
         // Arrange
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await InsertAsync(tenant);
         // The ID columns use the "C" collation, so PostgreSQL sorts the IDs in ordinal order
         var ids = new[] { EntityId.New(User.IdPrefix), EntityId.New(User.IdPrefix), EntityId.New(User.IdPrefix) }
             .Order(StringComparer.Ordinal)
             .ToArray();
         User UserNamed(string id, string lastName, string firstName) => User.Create(FakeUserInTenant(tenant.Id, "")
-            .RuleFor(u => u.Id, id)
-            .RuleFor(u => u.LastName, lastName)
-            .RuleFor(u => u.FirstName, firstName)
-            .Generate());
+            .WithId(id)
+            .WithLastName(lastName)
+            .WithFirstName(firstName)
+            .Create());
         var third = UserNamed(ids[0], "b", "a");
         var second = UserNamed(ids[1], "a", "b");
         var first = UserNamed(ids[2], "a", "a");
@@ -138,7 +138,7 @@ public class UserListQueryTests : TestBase
     public async Task users_with_the_same_sort_value_each_show_on_one_page_in_id_order(string sortOrder)
     {
         // Arrange
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await InsertAsync(tenant);
         var ids = Enumerable.Range(0, 5)
             .Select(_ => EntityId.New(User.IdPrefix))
@@ -146,9 +146,9 @@ public class UserListQueryTests : TestBase
             .ToArray();
         var users = ids.Reverse()
             .Select(id => User.Create(FakeUserInTenant(tenant.Id, "")
-                .RuleFor(u => u.Id, id)
-                .RuleFor(u => u.Role, UserRole.User().Value)
-                .Generate()))
+                .WithId(id)
+                .WithRole(UserRole.User().Value)
+                .Create()))
             .ToArray();
         users[0].AddPermission(Permission.ReadUsers());
         foreach (var user in users)
@@ -260,11 +260,11 @@ public class UserListQueryTests : TestBase
     // so each sort on a text field has one correct order in each collation.
     private async Task<User> ArrangeTwoUsersAsync()
     {
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await InsertAsync(tenant);
-        var target = User.Create(FakeUserInTenant(tenant.Id, "a").Generate() with { Role = UserRole.Admin().Value });
+        var target = User.Create(FakeUserInTenant(tenant.Id, "a").Create() with { Role = UserRole.Admin().Value });
         target.AddPermission(Permission.ManageTenant());
-        var caller = User.Create(FakeUserInTenant(tenant.Id, "b").Generate() with { Role = UserRole.User().Value });
+        var caller = User.Create(FakeUserInTenant(tenant.Id, "b").Create() with { Role = UserRole.User().Value });
         caller.AddPermission(Permission.ReadUsers());
         await InsertAsync(target, caller);
         FactoryClient.SignInAsAppUser(caller.Identifier);
@@ -272,13 +272,10 @@ public class UserListQueryTests : TestBase
     }
 
     private static FakeUserForCreation FakeUserInTenant(string tenantId, string prefix)
-    {
-        var faker = new FakeUserForCreation();
-        faker.RuleFor(u => u.TenantId, tenantId)
-            .RuleFor(u => u.FirstName, f => prefix + UserRules.FirstName(f))
-            .RuleFor(u => u.LastName, f => prefix + UserRules.LastName(f))
-            .RuleFor(u => u.Email, f => prefix + UserRules.Email(f))
-            .RuleFor(u => u.Username, f => prefix + UserRules.Username(f));
-        return faker;
-    }
+        => FakeUserForCreation.New
+            .WithTenantId(tenantId)
+            .WithFirstName(g => prefix + UserRules.FirstName(g))
+            .WithLastName(g => prefix + UserRules.LastName(g))
+            .WithEmail(g => prefix + UserRules.Email(g))
+            .WithUsername(g => prefix + UserRules.Username(g));
 }

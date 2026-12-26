@@ -1,6 +1,5 @@
 namespace FullstackTemplate.IntegrationTests;
 
-using AutoBogus;
 using FullstackTemplate.IntegrationTests.Jobs;
 using FullstackTemplate.Server.Databases;
 using FullstackTemplate.Server.Domain.Tenants;
@@ -43,8 +42,6 @@ public sealed class TestFixture : IAsyncDisposable
 
     public async Task InitializeAsync()
     {
-        ConfigureAutoFaker();
-
         // Tests never reload configuration. A file watcher on appsettings can hang on macOS when the system is busy.
         Environment.SetEnvironmentVariable("DOTNET_hostBuilder__reloadConfigOnChange", "false");
 
@@ -70,7 +67,7 @@ public sealed class TestFixture : IAsyncDisposable
         dbContext.Users.Add(Seed.User);
         await dbContext.SaveChangesAsync();
 
-        // Set TestContext so the DTO fakers use the seed tenant by default
+        // Set TestContext so the DTO fakes use the seed tenant by default
         TestContext.DefaultTenantId = Seed.Tenant.Id;
     }
 
@@ -129,17 +126,6 @@ public sealed class TestFixture : IAsyncDisposable
     {
         await _database.DisposeAsync();
         await Storage.DisposeAsync();
-    }
-
-    private static void ConfigureAutoFaker()
-    {
-        AutoFaker.Configure(builder =>
-        {
-            builder.WithDateTimeKind(DateTimeKind.Utc)
-                .WithRecursiveDepth(3)
-                .WithTreeDepth(1)
-                .WithRepeatCount(1);
-        });
     }
 }
 

@@ -8,8 +8,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="AutoBogusLifesupport" />
-        <PackageReference Include="Bogus" />
+        <PackageReference Include="LeanFake" />
         <PackageReference Include="NSubstitute" />
         <PackageReference Include="Testcontainers.PostgreSql" />
         <PackageReference Include="TUnit.Core" />

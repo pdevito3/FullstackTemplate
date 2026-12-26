@@ -83,8 +83,8 @@ public class TenantManagersTests
     public void a_tenant_starts_only_with_a_first_user_who_can_manage_it()
     {
         // Arrange
-        var asAdmin = new FakeUserForCreation().Generate() with { Role = UserRole.Admin().Value };
-        var asUser = new FakeUserForCreation().Generate() with { Role = UserRole.User().Value };
+        var asAdmin = FakeUserForCreation.New.Create() with { Role = UserRole.Admin().Value };
+        var asUser = FakeUserForCreation.New.Create() with { Role = UserRole.User().Value };
 
         // Act
         var admin = User.CreateFirstOfTenant(asAdmin);
@@ -128,13 +128,13 @@ public class TenantManagersTests
 
     private static User Admin(params Permission[] without)
     {
-        var admin = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.Admin().Value });
+        var admin = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.Admin().Value });
         foreach (var permission in without)
             admin.RemovePermissionIgnoringLastManager(permission);
         return admin;
     }
 
-    private static User Member() => User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
+    private static User Member() => User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
 
     private static User MemberWithEveryPermission() => Member().AddPermissions(Permission.GetAll());
 }

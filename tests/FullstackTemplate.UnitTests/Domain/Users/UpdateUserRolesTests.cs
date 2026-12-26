@@ -11,7 +11,7 @@ public class UpdateUserRolesTests
     public void new_roles_give_their_permissions_and_queue_user_updated()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
         user.AddPermission(Permission.ManageAgents());
 
         // Act
@@ -27,7 +27,7 @@ public class UpdateUserRolesTests
     public void the_same_roles_keep_the_permissions_and_queue_no_event()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
         user.AddPermission(Permission.ManageAgents());
         var permissions = user.UserPermissions.ToList();
 
@@ -43,7 +43,7 @@ public class UpdateUserRolesTests
     public void a_permission_added_by_hand_stays_after_the_roles_change_and_change_back()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
         user.AddPermission(Permission.ReadUsers());
 
         // Act
@@ -59,7 +59,7 @@ public class UpdateUserRolesTests
     public void a_permission_removed_by_hand_stays_removed_when_roles_that_give_it_are_set()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.Admin().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.Admin().Value });
         user.RemovePermissionIgnoringLastManager(Permission.ManageAgents());
 
         // Act
@@ -76,7 +76,7 @@ public class UpdateUserRolesTests
     public void an_add_after_a_removal_of_the_same_permission_grants_it_again()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.Admin().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.Admin().Value });
         user.RemovePermissionIgnoringLastManager(Permission.ManageAgents());
 
         // Act
@@ -93,7 +93,7 @@ public class UpdateUserRolesTests
     public void two_roles_give_the_union_of_their_permissions_with_the_overrides()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
         user.RemovePermissionIgnoringLastManager(Permission.ManageTenant());
 
         // Act
@@ -111,8 +111,8 @@ public class UpdateUserRolesTests
     public void the_proof_of_another_user_or_of_a_removal_is_refused()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
-        var other = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
+        var other = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
         var removal = ((ManagerDecision.Kept)TenantManagers.Decide(new ManagerCase(user, new ManagerChange.Removal(), []))).Proof;
 
         // Act

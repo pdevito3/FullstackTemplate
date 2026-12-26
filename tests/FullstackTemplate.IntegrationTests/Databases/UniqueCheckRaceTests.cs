@@ -30,7 +30,7 @@ public class UniqueCheckRaceTests : TestBase
         var rival = new TestingServiceScope();
         underTest.SetMachineClient(TestFixture.TrustedMachineClientId);
         rival.SetMachineClient(TestFixture.TrustedMachineClientId);
-        var dto = new FakeTenantForCreationDto().Generate();
+        var dto = FakeTenantForCreationDto.New.Create();
 
         // Act
         var add = underTest.SendAsync(new AddTenant.Command(dto));
@@ -65,7 +65,7 @@ public class UniqueCheckRaceTests : TestBase
         var update = underTest.SendAsync(new UpdateTenant.Command(tenant.Id,
             new TenantForUpdateDto { Name = name, Version = loaded.Version }));
         await pause.ReachedAsync();
-        var winner = await rival.SendAsync(new AddTenant.Command(new FakeTenantForCreationDto().Generate() with { Name = name }));
+        var winner = await rival.SendAsync(new AddTenant.Command(FakeTenantForCreationDto.New.Create() with { Name = name }));
         pause.Release();
 
         // Assert
@@ -89,7 +89,7 @@ public class UniqueCheckRaceTests : TestBase
         var rival = new TestingServiceScope();
         underTest.SetUserWithDefaults(identifier: admin.Identifier);
         rival.SetUserWithDefaults(identifier: admin.Identifier);
-        var dto = new FakeUserForCreationDto().Generate();
+        var dto = FakeUserForCreationDto.New.Create();
 
         // Act
         var add = underTest.SendAsync(new AddUser.Command(dto));
@@ -109,7 +109,7 @@ public class UniqueCheckRaceTests : TestBase
         // Arrange
         var pause = PauseAtQuery.After("users.initiate.identifier_in_use");
         await using var services = pause.BuildServices();
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
         var underTest = new TestingServiceScope(services);
         var rival = new TestingServiceScope();
         underTest.SetUserWithDefaults(identifier: dto.Identifier);
@@ -134,8 +134,8 @@ public class UniqueCheckRaceTests : TestBase
         // Arrange
         var pause = PauseAtQuery.After("users.initiate.tenant_name_in_use");
         await using var services = pause.BuildServices();
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
-        var rivalDto = new FakeInitiateUserAndTenantDto().Generate() with { TenantName = dto.TenantName };
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
+        var rivalDto = FakeInitiateUserAndTenantDto.New.Create() with { TenantName = dto.TenantName };
         var underTest = new TestingServiceScope(services);
         var rival = new TestingServiceScope();
         underTest.SetUserWithDefaults(identifier: dto.Identifier);
@@ -168,7 +168,7 @@ public class UniqueCheckRaceTests : TestBase
         var rival = new TestingServiceScope();
         underTest.SetUserWithDefaults(identifier: admin.Identifier);
         rival.SetUserWithDefaults(identifier: admin.Identifier);
-        var dto = new FakeAgentForCreationDto().Generate();
+        var dto = FakeAgentForCreationDto.New.Create();
 
         // Act
         var add = underTest.SendAsync(new AddAgent.Command(dto));

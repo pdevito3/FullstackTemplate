@@ -24,7 +24,7 @@ public class SystemScopeTests : TestBase
     public async Task scope_with_no_http_request_and_no_opt_in_sees_no_tenant()
     {
         // Arrange
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await InsertAsync(tenant);
         using var scope = ScopeFactory.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -45,7 +45,7 @@ public class SystemScopeTests : TestBase
         var sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         // Act
-        var act = () => sender.Send(new AddTenant.Command(new FakeTenantForCreationDto().Generate()));
+        var act = () => sender.Send(new AddTenant.Command(FakeTenantForCreationDto.New.Create()));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -55,7 +55,7 @@ public class SystemScopeTests : TestBase
     public async Task system_scope_sees_all_tenants_and_can_add_a_tenant()
     {
         // Arrange
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await InsertAsync(tenant);
         await using var scope = ScopeFactory.CreateSystemScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -63,7 +63,7 @@ public class SystemScopeTests : TestBase
 
         // Act
         var found = await dbContext.Tenants.AnyAsync(t => t.Id == tenant.Id);
-        var added = await sender.Send(new AddTenant.Command(new FakeTenantForCreationDto().Generate()));
+        var added = await sender.Send(new AddTenant.Command(FakeTenantForCreationDto.New.Create()));
 
         // Assert
         found.ShouldBeTrue();

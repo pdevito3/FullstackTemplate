@@ -1,6 +1,5 @@
 namespace FullstackTemplate.SharedTestHelpers.EntityGraphs;
 
-using Bogus;
 using FullstackTemplate.Server.Domain.Agents;
 using FullstackTemplate.Server.Domain.Agents.Models;
 using FullstackTemplate.Server.Domain.Invites;
@@ -14,6 +13,7 @@ using FullstackTemplate.SharedTestHelpers.Fakes.Agent;
 using FullstackTemplate.SharedTestHelpers.Fakes.Invite;
 using FullstackTemplate.SharedTestHelpers.Fakes.Tenant;
 using FullstackTemplate.SharedTestHelpers.Fakes.User;
+using LeanFake;
 
 /// <summary>
 /// One blueprint per entity. Each factory calls the real domain factory, so every built entity
@@ -28,8 +28,6 @@ using FullstackTemplate.SharedTestHelpers.Fakes.User;
 [GraphGraft]
 public static class Blueprints
 {
-    private static readonly Faker Faker = new();
-
     public static readonly InputBlueprint<TestSeed, TenantInput, Tenant> Tenant = Blueprint
         .FromInput<TestSeed, TenantInput, Tenant>(
             () => new(),
@@ -38,7 +36,7 @@ public static class Blueprints
                 Id = input.Id,
                 Name = input.Name!,
             }))
-        .Derive(i => i.Name, (_, _) => TenantRules.Name(Faker));
+        .Derive(i => i.Name, (_, _) => TenantRules.Name(Gen.Shared));
 
     /// <summary>A user is a child of a tenant. The tenant id comes from the parent, never from the test.</summary>
     public static readonly ChildInputBlueprint<TestSeed, Tenant, UserInput, User> User = Blueprint
@@ -55,12 +53,12 @@ public static class Blueprints
                 Username = input.Username!,
                 Role = input.Role!,
             }))
-        .Derive(i => i.FirstName, (_, _) => UserRules.FirstName(Faker))
-        .Derive(i => i.LastName, (_, _) => UserRules.LastName(Faker))
-        .Derive(i => i.Identifier, (_, _) => UserRules.Identifier(Faker))
-        .Derive(i => i.Email, (_, _) => UserRules.Email(Faker))
-        .Derive(i => i.Username, (_, _) => UserRules.Username(Faker))
-        .Derive(i => i.Role, (_, _) => UserRules.Role(Faker));
+        .Derive(i => i.FirstName, (_, _) => UserRules.FirstName(Gen.Shared))
+        .Derive(i => i.LastName, (_, _) => UserRules.LastName(Gen.Shared))
+        .Derive(i => i.Identifier, (_, _) => UserRules.Identifier(Gen.Shared))
+        .Derive(i => i.Email, (_, _) => UserRules.Email(Gen.Shared))
+        .Derive(i => i.Username, (_, _) => UserRules.Username(Gen.Shared))
+        .Derive(i => i.Role, (_, _) => UserRules.Role(Gen.Shared));
 
     /// <summary>
     /// An agent is a child of a tenant. The tenant id comes from the parent, never from the test. An operator grants
@@ -78,9 +76,9 @@ public static class Blueprints
                 Mode = input.Mode!,
                 Permissions = input.Permissions!,
             }, Caller.AllTenantsManager.Instance))
-        .Derive(i => i.Name, (_, _) => AgentRules.Name(Faker))
-        .Derive(i => i.ClientId, (_, _) => AgentRules.ClientId(Faker))
-        .Derive(i => i.Mode, (_, _) => AgentRules.Mode(Faker))
+        .Derive(i => i.Name, (_, _) => AgentRules.Name(Gen.Shared))
+        .Derive(i => i.ClientId, (_, _) => AgentRules.ClientId(Gen.Shared))
+        .Derive(i => i.Mode, (_, _) => AgentRules.Mode(Gen.Shared))
         .Derive(i => i.Permissions, (_, _) => []);
 
     /// <summary>
@@ -98,9 +96,9 @@ public static class Blueprints
                 Email = input.Email,
                 RequireEmailMatch = input.RequireEmailMatch!.Value,
             }, InviteToken.Of(input.Token!), input.CreatedAt!.Value))
-        .Derive(i => i.Role, (_, _) => InviteRules.Role(Faker))
-        .Derive(i => i.Email, (_, _) => InviteRules.Email(Faker))
-        .Derive(i => i.RequireEmailMatch, (_, _) => InviteRules.RequireEmailMatch(Faker))
+        .Derive(i => i.Role, (_, _) => InviteRules.Role(Gen.Shared))
+        .Derive(i => i.Email, (_, _) => InviteRules.Email(Gen.Shared))
+        .Derive(i => i.RequireEmailMatch, (_, _) => InviteRules.RequireEmailMatch(Gen.Shared))
         .Derive(i => i.Token, (_, _) => InviteToken.New().Value)
         .Derive(i => i.CreatedAt, (_, ctx) => ctx.Now);
 }

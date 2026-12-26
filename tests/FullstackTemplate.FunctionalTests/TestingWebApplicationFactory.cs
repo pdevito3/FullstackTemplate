@@ -1,7 +1,6 @@
 namespace FullstackTemplate.FunctionalTests;
 
 using System.Diagnostics;
-using AutoBogus;
 using FullstackTemplate.Server.Databases;
 using FullstackTemplate.Server.Domain;
 using FullstackTemplate.Server.Domain.Tenants.DomainEvents;
@@ -144,14 +143,6 @@ public sealed class TestingWebApplicationFactory : WebApplicationFactory<Program
 
         // Disable Aspire health checks that require database connectivity during startup
         Environment.SetEnvironmentVariable("Aspire__Npgsql__EntityFrameworkCore__PostgreSQL__DisableHealthChecks", "true");
-
-        AutoFaker.Configure(builder =>
-        {
-            builder.WithDateTimeKind(DateTimeKind.Utc)
-                .WithRecursiveDepth(3)
-                .WithTreeDepth(1)
-                .WithRepeatCount(1);
-        });
 
         // Start the host now, so startup work such as migrations is done before the first test
         _ = Services;

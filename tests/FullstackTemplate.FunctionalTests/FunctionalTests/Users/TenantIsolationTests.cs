@@ -114,11 +114,11 @@ public class TenantIsolationTests : TestBase
     private static async Task<(Tenant Tenant, User User)> AddTenantWithUserAsync(
         string? identifier = null, bool canReadUsers = false)
     {
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
-        var userForCreation = new FakeUserForCreation().RuleFor(u => u.TenantId, tenant.Id);
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
+        var userForCreation = FakeUserForCreation.New.WithTenantId(tenant.Id);
         if (identifier is not null)
-            userForCreation.RuleFor(u => u.Identifier, identifier);
-        var user = User.Create(userForCreation.Generate());
+            userForCreation = userForCreation.WithIdentifier(identifier);
+        var user = User.Create(userForCreation.Create());
         if (canReadUsers)
             user.AddPermission(Permission.ReadUsers());
         await InsertAsync(tenant);

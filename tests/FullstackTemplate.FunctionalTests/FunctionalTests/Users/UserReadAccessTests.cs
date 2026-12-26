@@ -408,7 +408,7 @@ public class UserReadAccessTests : TestBase
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(other.Id),
-            new FakeUserForUpdateDto().Generate() with { Version = other.Version });
+            FakeUserForUpdateDto.New.Create() with { Version = other.Version });
 
         // Assert
         await ShouldBeForbiddenAsync(result, ReadUsersDenial);

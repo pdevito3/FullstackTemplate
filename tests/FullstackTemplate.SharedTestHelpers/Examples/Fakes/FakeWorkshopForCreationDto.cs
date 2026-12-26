@@ -1,15 +1,12 @@
 namespace FullstackTemplate.SharedTestHelpers.Examples.Fakes;
 
-using AutoBogus;
 using FullstackTemplate.Server.Examples.Workshops.Dtos;
+using LeanFake;
 
-public sealed class FakeWorkshopForCreationDto : AutoFaker<WorkshopForCreationDto>
+[Fake<WorkshopForCreationDto>(typeof(WorkshopRules))]
+public sealed partial class FakeWorkshopForCreationDto
 {
-    public FakeWorkshopForCreationDto(string venueId)
-    {
-        RuleFor(x => x.VenueId, _ => venueId);
-        RuleFor(x => x.Title, WorkshopRules.Title);
-        RuleFor(x => x.StartsAt, f => f.Date.SoonOffset(30).ToUniversalTime());
-        RuleFor(x => x.Capacity, WorkshopRules.Capacity);
-    }
+    // The fake does not know the venue, so this start can be today or outside the opening hours there. A test that
+    // schedules the workshop sets StartsAt, or takes the workshop from the entity graph.
+    private static DateTimeOffset StartsAt(Gen g) => g.Date.SoonOffset(30);
 }

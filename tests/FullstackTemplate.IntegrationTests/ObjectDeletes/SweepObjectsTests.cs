@@ -140,7 +140,7 @@ public class SweepObjectsTests : TestBase
 
     private static async Task<Tenant> SaveTenantAsync(IServiceProvider server)
     {
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
         await using var scope = server.GetRequiredService<IServiceScopeFactory>().CreateSystemScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         dbContext.Tenants.Add(tenant);

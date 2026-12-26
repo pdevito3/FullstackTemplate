@@ -12,7 +12,7 @@ public class TenantDomainEventTests
     public void tenant_creation_queues_the_created_event_with_the_tenant_id()
     {
         // Act
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
 
         // Assert
         tenant.DomainEvents.ShouldBe([new TenantCreated(tenant.Id)]);
@@ -22,7 +22,7 @@ public class TenantDomainEventTests
     public void tenant_update_queues_the_updated_event_with_the_tenant_id()
     {
         // Arrange
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
 
         // Act
         tenant.Update(new TenantForUpdate { Name = "Renamed" });

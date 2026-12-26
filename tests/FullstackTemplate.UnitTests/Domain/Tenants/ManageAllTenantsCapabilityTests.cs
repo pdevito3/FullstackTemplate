@@ -50,7 +50,7 @@ public sealed class ManageAllTenantsCapabilityTests : IDisposable
         var handler = new AddTenant.Handler(_dbContext, new PermissionGuard(_dbContext, _callerIdentityResolver));
 
         // Act
-        var act = () => handler.Handle(new AddTenant.Command(new FakeTenantForCreationDto().Generate()),
+        var act = () => handler.Handle(new AddTenant.Command(FakeTenantForCreationDto.New.Create()),
             CancellationToken.None);
 
         // Assert
@@ -65,7 +65,7 @@ public sealed class ManageAllTenantsCapabilityTests : IDisposable
 
         // Act
         var act = () => handler.Handle(
-            new InitiateUserAndTenant.Command(new FakeInitiateUserAndTenantDto().Generate()),
+            new InitiateUserAndTenant.Command(FakeInitiateUserAndTenantDto.New.Create()),
             CancellationToken.None);
 
         // Assert
@@ -80,7 +80,7 @@ public sealed class ManageAllTenantsCapabilityTests : IDisposable
         var handler = new AddUser.Handler(_dbContext, permissionGuard);
 
         // Act
-        var act = () => handler.Handle(new AddUser.Command(new FakeUserForCreationDto().Generate()),
+        var act = () => handler.Handle(new AddUser.Command(FakeUserForCreationDto.New.Create()),
             CancellationToken.None);
 
         // Assert

@@ -25,7 +25,7 @@ public class InviteLinkTests : TestBase
         var admin = await AddAdminOfNewTenantAsync();
         FactoryClient.SignInAsAppUser(admin.Identifier);
         var created = await ReadAsync<AddInviteResponseDto>(await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Create,
-            new FakeInviteForCreationDto().Generate() with { Role = UserRole.User().Value }), HttpStatusCode.Created);
+            FakeInviteForCreationDto.New.Create() with { Role = UserRole.User().Value }), HttpStatusCode.Created);
         var colleague = $"sub-{Guid.NewGuid():N}";
         FactoryClient.SignInAsAppUser(colleague);
         var preview = await ReadAsync<InvitePreviewDto>(await FactoryClient.PostJsonRequestAsync(
@@ -33,7 +33,7 @@ public class InviteLinkTests : TestBase
         var claimedBefore = ClaimedTotal(UserRole.User().Value);
 
         // Act
-        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, new FakeClaimInviteDto(created.Token).Generate());
+        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, FakeClaimInviteDto.New.WithToken(created.Token).Create());
 
         // Assert
         preview.Role.ShouldBe(UserRole.User().Value);
@@ -53,12 +53,12 @@ public class InviteLinkTests : TestBase
         // Arrange
         var token = await AddInviteAsync();
         FactoryClient.SignInAsAppUser($"sub-{Guid.NewGuid():N}");
-        (await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, new FakeClaimInviteDto(token).Generate()))
+        (await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, FakeClaimInviteDto.New.WithToken(token).Create()))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
         FactoryClient.SignInAsAppUser($"sub-{Guid.NewGuid():N}");
 
         // Act
-        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, new FakeClaimInviteDto(token).Generate());
+        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, FakeClaimInviteDto.New.WithToken(token).Create());
 
         // Assert
         (await ProblemAsync(claim, HttpStatusCode.Gone)).Detail.ShouldBe(
@@ -74,7 +74,7 @@ public class InviteLinkTests : TestBase
         FactoryClient.SignInAsAppUser(member.Identifier);
 
         // Act
-        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, new FakeClaimInviteDto(token).Generate());
+        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, FakeClaimInviteDto.New.WithToken(token).Create());
 
         // Assert
         (await ProblemAsync(claim, HttpStatusCode.Conflict)).Detail.ShouldBe("Your account already belongs to a tenant.");
@@ -131,7 +131,7 @@ public class InviteLinkTests : TestBase
         });
 
         // Act
-        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, new FakeClaimInviteDto(token).Generate());
+        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, FakeClaimInviteDto.New.WithToken(token).Create());
 
         // Assert
         (await ProblemAsync(claim, HttpStatusCode.Forbidden)).Detail.ShouldBe(
@@ -153,7 +153,7 @@ public class InviteLinkTests : TestBase
         });
 
         // Act
-        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, new FakeClaimInviteDto(token).Generate());
+        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, FakeClaimInviteDto.New.WithToken(token).Create());
 
         // Assert
         claim.StatusCode.ShouldBe(HttpStatusCode.Created, await claim.Content.ReadAsStringAsync());
@@ -172,7 +172,7 @@ public class InviteLinkTests : TestBase
         });
 
         // Act
-        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, new FakeClaimInviteDto(token).Generate());
+        var claim = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Invites.Claim, FakeClaimInviteDto.New.WithToken(token).Create());
 
         // Assert
         (await ProblemAsync(claim, HttpStatusCode.Forbidden)).Detail.ShouldBe(

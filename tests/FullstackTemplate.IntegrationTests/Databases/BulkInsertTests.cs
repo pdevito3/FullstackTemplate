@@ -196,14 +196,14 @@ public class BulkInsertTests : TestBase
             addTestServices?.Invoke(s);
         });
 
-    private static User NewAdmin() => User.Create(new FakeUserForCreation()
-        .RuleFor(u => u.TenantId, _ => TestFixture.DefaultTenant.Id)
-        .RuleFor(u => u.Identifier, _ => $"bulk-{Guid.NewGuid()}")
-        .RuleFor(u => u.Role, _ => UserRole.Admin().Value)
-        .Generate());
+    private static User NewAdmin() => User.Create(FakeUserForCreation.New
+        .WithTenantId(TestFixture.DefaultTenant.Id)
+        .WithIdentifier($"bulk-{Guid.NewGuid()}")
+        .WithRole(UserRole.Admin().Value)
+        .Create());
 
     private static Tenant NewTenant(string name)
-        => Tenant.Create(new FakeTenantForCreation().RuleFor(t => t.Name, _ => name).Generate());
+        => Tenant.Create(FakeTenantForCreation.New.WithName(name).Create());
 
     private static string? NewValueOf(AuditEntry entry, string path)
         => JsonElement.Parse(entry.Data).GetProperty(path).GetProperty("new").GetString();

@@ -6,9 +6,8 @@ P:System.DateTime.Now;Use the frozen time of the test (ctx.Now) or a TimeProvide
 P:System.DateTimeOffset.Now;Use the frozen time of the test (ctx.Now) or a TimeProvider.
 M:System.DateOnly.FromDateTime(System.DateTime);A test takes today from ZonedDate.TodayAt(zone, now). The UTC date is not the local date.
 
-// Test data goes through the blueprints of the entity graph (the test-entity-graph skill). Faker.Person is one cached
-// person for each Faker, so a shared Faker gives each entity the same name. Reflection writes skip the domain factory.
-P:Bogus.Faker.Person;Faker.Person is one cached person for each Faker. Use f.Name.FirstName(), f.Name.LastName(), or f.Name.FullName().
+// Test data goes through the blueprints of the entity graph (the test-entity-graph skill). Reflection writes skip the
+// domain factory.
 M:System.Reflection.PropertyInfo.SetValue(System.Object,System.Object);Do not set entity state with reflection. Build the entity with a blueprint of the entity graph, or call its domain method.
 M:System.Reflection.PropertyInfo.SetValue(System.Object,System.Object,System.Object[]);Do not set entity state with reflection. Build the entity with a blueprint of the entity graph, or call its domain method.
 M:System.Reflection.PropertyInfo.SetValue(System.Object,System.Object,System.Reflection.BindingFlags,System.Reflection.Binder,System.Object[],System.Globalization.CultureInfo);Do not set entity state with reflection. Build the entity with a blueprint of the entity graph, or call its domain method.

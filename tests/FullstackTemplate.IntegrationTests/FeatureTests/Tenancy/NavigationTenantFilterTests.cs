@@ -28,10 +28,10 @@ public sealed class NavigationTenantFilterTests : IAsyncDisposable
     {
         // Arrange
         await _database.StartAsync();
-        var tenantA = Tenant.Create(new FakeTenantForCreation().Generate());
-        var tenantB = Tenant.Create(new FakeTenantForCreation().Generate());
-        var userA = User.Create(new FakeUserForCreation().RuleFor(u => u.TenantId, _ => tenantA.Id).Generate());
-        var userB = User.Create(new FakeUserForCreation().RuleFor(u => u.TenantId, _ => tenantB.Id).Generate());
+        var tenantA = Tenant.Create(FakeTenantForCreation.New.Create());
+        var tenantB = Tenant.Create(FakeTenantForCreation.New.Create());
+        var userA = User.Create(FakeUserForCreation.New.WithTenantId(tenantA.Id).Create());
+        var userB = User.Create(FakeUserForCreation.New.WithTenantId(tenantB.Id).Create());
         var noteA = new Note(userA);
         var noteB = new Note(userB);
 

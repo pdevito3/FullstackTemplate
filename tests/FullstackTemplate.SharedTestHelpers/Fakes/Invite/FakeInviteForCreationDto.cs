@@ -1,16 +1,11 @@
 namespace FullstackTemplate.SharedTestHelpers.Fakes.Invite;
 
-using AutoBogus;
 using FullstackTemplate.Server.Domain.Invites.Dtos;
+using LeanFake;
 
-public sealed class FakeInviteForCreationDto : AutoFaker<InviteForCreationDto>
+[Fake<InviteForCreationDto>(typeof(InviteRules))]
+public sealed partial class FakeInviteForCreationDto
 {
-    public FakeInviteForCreationDto()
-    {
-        // A user invites to their own tenant, so the default request names no tenant.
-        RuleFor(x => x.TenantId, _ => null);
-        RuleFor(x => x.Role, InviteRules.Role);
-        RuleFor(x => x.Email, InviteRules.Email);
-        RuleFor(x => x.RequireEmailMatch, InviteRules.RequireEmailMatch);
-    }
+    // A user invites to their own tenant, so the default request names no tenant.
+    private static string? TenantId(Gen g) => null;
 }

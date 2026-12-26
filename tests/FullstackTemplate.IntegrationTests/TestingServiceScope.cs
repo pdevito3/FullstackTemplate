@@ -1,12 +1,12 @@
 namespace FullstackTemplate.IntegrationTests;
 
 using System.Security.Claims;
-using Bogus;
 using FullstackTemplate.Server.Databases;
 using FullstackTemplate.Server.Domain.Tenants;
 using FullstackTemplate.Server.Domain.Users;
 using FullstackTemplate.SharedTestHelpers.EntityGraphs;
 using FullstackTemplate.SharedTestHelpers.EntityGraphs.Core;
+using LeanFake;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
@@ -50,7 +50,6 @@ public class TestingServiceScope
         string? lastName = null,
         bool emailVerified = true)
     {
-        var faker = new Faker();
         var currentUserService = GetService<ICurrentUserService>();
 
         // Use the default user's identifier so ITenantIdProvider can look them up
@@ -60,11 +59,11 @@ public class TestingServiceScope
             [new Claim("sub", userIdentifier), new Claim("azp", TestFixture.FirstPartyClientId)], AuthenticationType)));
         currentUserService.UserIdentifier.Returns(userIdentifier);
         currentUserService.ClientId.Returns(TestFixture.FirstPartyClientId);
-        currentUserService.Email.Returns(email ?? faker.Internet.Email());
+        currentUserService.Email.Returns(email ?? Gen.Shared.Internet.Email());
         currentUserService.EmailVerified.Returns(emailVerified);
-        currentUserService.FirstName.Returns(firstName ?? faker.Name.FirstName());
-        currentUserService.LastName.Returns(lastName ?? faker.Name.LastName());
-        currentUserService.Username.Returns(faker.Internet.UserName());
+        currentUserService.FirstName.Returns(firstName ?? Gen.Shared.Name.FirstName());
+        currentUserService.LastName.Returns(lastName ?? Gen.Shared.Name.LastName());
+        currentUserService.Username.Returns(Gen.Shared.Internet.UserName());
         currentUserService.IsAuthenticated.Returns(true);
         currentUserService.Roles.Returns([]);
         RefreshTenantScope();

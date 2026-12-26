@@ -68,7 +68,7 @@ public class DomainEventTenantTests : TestBase
             return Task.CompletedTask;
         }));
         var scope = new TestingServiceScope(services);
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
         scope.SetUserWithDefaults(identifier: dto.Identifier);
 
         // Act

@@ -17,7 +17,9 @@ public class TenantIdProviderTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var provider = testingServiceScope.GetService<ITenantIdProvider>();
+        // An invalidation in a parallel test can share a bucket with this identifier, so this test has its own provider
+        using var cache = new FusionCache(new FusionCacheOptions());
+        var provider = new TenantIdProvider(cache, TestFixture.BaseScopeFactory);
         var identifier = $"later-{Guid.NewGuid()}";
         await testingServiceScope.StartGraph(out _)
             .AddUser(out var user)

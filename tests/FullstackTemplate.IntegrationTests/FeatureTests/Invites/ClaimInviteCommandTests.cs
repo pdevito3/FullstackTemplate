@@ -16,7 +16,7 @@ using Shouldly;
 
 public class ClaimInviteCommandTests : TestBase
 {
-    private static ClaimInvite.Command ClaimOf(string token) => new(new FakeClaimInviteDto(token).Generate());
+    private static ClaimInvite.Command ClaimOf(string token) => new(FakeClaimInviteDto.New.WithToken(token).Create());
 
     [Test, Property("Rule", "INV-7")]
     public async Task a_claim_adds_a_user_in_the_tenant_of_the_invite_with_its_role_and_the_sub_of_the_caller()
@@ -326,7 +326,7 @@ public class ClaimInviteCommandTests : TestBase
             i.RequireEmailMatch = true;
         }).BuildAsync();
         scope.SignInAsNewUser(email: "ADA@example.com");
-        var command = new ClaimInvite.Command(new FakeClaimInviteDto(token).Generate() with { Email = "someone.else@example.com" });
+        var command = new ClaimInvite.Command(FakeClaimInviteDto.New.WithToken(token).Create() with { Email = "someone.else@example.com" });
 
         // Act
         var user = await scope.SendAsync(command);
@@ -350,7 +350,7 @@ public class ClaimInviteCommandTests : TestBase
         }).BuildAsync();
         scope.SignInAsNewUser(email: "bob@example.com");
         // The body cannot pass the check, because the email of the token decides
-        var command = new ClaimInvite.Command(new FakeClaimInviteDto(token).Generate() with { Email = "ada@example.com" });
+        var command = new ClaimInvite.Command(FakeClaimInviteDto.New.WithToken(token).Create() with { Email = "ada@example.com" });
 
         // Act
         var act = () => scope.SendAsync(command);

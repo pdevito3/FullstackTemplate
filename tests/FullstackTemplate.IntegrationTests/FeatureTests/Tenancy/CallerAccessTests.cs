@@ -40,7 +40,7 @@ public class CallerAccessTests : TestBase
         testingServiceScope.SetUserUnauthenticated();
 
         // Act
-        var act = () => testingServiceScope.SendAsync(new AddTenant.Command(new FakeTenantForCreationDto().Generate()));
+        var act = () => testingServiceScope.SendAsync(new AddTenant.Command(FakeTenantForCreationDto.New.Create()));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -55,7 +55,7 @@ public class CallerAccessTests : TestBase
 
         // Act
         var act = () => testingServiceScope.SendAsync(
-            new InitiateUserAndTenant.Command(new FakeInitiateUserAndTenantDto().Generate()));
+            new InitiateUserAndTenant.Command(FakeInitiateUserAndTenantDto.New.Create()));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -86,7 +86,7 @@ public class CallerAccessTests : TestBase
         testingServiceScope.SetMachineClient("untrusted-machine");
 
         // Act
-        var act = () => testingServiceScope.SendAsync(new AddTenant.Command(new FakeTenantForCreationDto().Generate()));
+        var act = () => testingServiceScope.SendAsync(new AddTenant.Command(FakeTenantForCreationDto.New.Create()));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -101,7 +101,7 @@ public class CallerAccessTests : TestBase
 
         // Act
         var act = () => testingServiceScope.SendAsync(
-            new InitiateUserAndTenant.Command(new FakeInitiateUserAndTenantDto().Generate()));
+            new InitiateUserAndTenant.Command(FakeInitiateUserAndTenantDto.New.Create()));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -121,7 +121,7 @@ public class CallerAccessTests : TestBase
         // Act
         var userFound = await testingServiceScope.ExecuteDbContextAsync(db => db.Users.AnyAsync(u => u.Id == otherUser.Id));
         var tenantFound = await testingServiceScope.ExecuteDbContextAsync(db => db.Tenants.AnyAsync(t => t.Id == otherTenant.Id));
-        var added = await testingServiceScope.SendAsync(new AddTenant.Command(new FakeTenantForCreationDto().Generate()));
+        var added = await testingServiceScope.SendAsync(new AddTenant.Command(FakeTenantForCreationDto.New.Create()));
 
         // Assert
         userFound.ShouldBeTrue();

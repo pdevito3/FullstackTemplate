@@ -30,7 +30,7 @@ public class WelcomeEmailTests : TestBase
         var (tenantId, admin) = await AddTenantAsync();
 
         // Act
-        var added = await AsUser(admin.Identifier).SendAsync(new AddUser.Command(new FakeUserForCreationDto().Generate()));
+        var added = await AsUser(admin.Identifier).SendAsync(new AddUser.Command(FakeUserForCreationDto.New.Create()));
 
         // Assert
         (await StoredJobs.QueuedAsync<SendWelcomeEmail>(tenantId))
@@ -46,7 +46,7 @@ public class WelcomeEmailTests : TestBase
         await using var services = pause.BuildServices();
         var underTest = AsUser(admin.Identifier, services);
         var rival = AsUser(admin.Identifier);
-        var dto = new FakeUserForCreationDto().Generate();
+        var dto = FakeUserForCreationDto.New.Create();
 
         // Act
         var add = underTest.SendAsync(new AddUser.Command(dto));
@@ -111,7 +111,7 @@ public class WelcomeEmailTests : TestBase
         // Arrange
         var (tenantId, admin) = await AddTenantAsync();
         var scope = AsUser(admin.Identifier);
-        var added = await scope.SendAsync(new AddUser.Command(new FakeUserForCreationDto().Generate()));
+        var added = await scope.SendAsync(new AddUser.Command(FakeUserForCreationDto.New.Create()));
         await scope.SendAsync(new DeleteUser.Command(added.Id));
         var job = (await StoredJobs.QueuedAsync<SendWelcomeEmail>(tenantId)).Single(j => j.UserId == added.Id);
         var emails = new RecordingEmailSender();

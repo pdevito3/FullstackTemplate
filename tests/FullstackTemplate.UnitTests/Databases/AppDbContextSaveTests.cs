@@ -68,7 +68,7 @@ public sealed class AppDbContextSaveTests
             .AddSingleton<IDomainEventHandler<TenantCreated>, DiscardsTheLostRace>()
             .BuildServiceProvider();
         await using var dbContext = CreateContext(new DomainEventDispatcher(services));
-        dbContext.Add(Tenant.Create(new FakeTenantForCreation().Generate()));
+        dbContext.Add(Tenant.Create(FakeTenantForCreation.New.Create()));
 
         // Act
         var act = () => dbContext.SaveChangesAsync();

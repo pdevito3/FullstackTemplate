@@ -17,7 +17,7 @@ public class AddInviteCommandTests : TestBase
     {
         // Arrange
         var scope = new TestingServiceScope();
-        var dto = new FakeInviteForCreationDto().Generate() with { Role = UserRole.User().Value };
+        var dto = FakeInviteForCreationDto.New.Create() with { Role = UserRole.User().Value };
 
         // Act
         var added = await scope.SendAsync(new AddInvite.Command(dto));
@@ -45,7 +45,7 @@ public class AddInviteCommandTests : TestBase
 
         // Act
         var added = await scope.SendAsync(new AddInvite.Command(
-            new FakeInviteForCreationDto().Generate() with { Role = UserRole.User().Value }));
+            FakeInviteForCreationDto.New.Create() with { Role = UserRole.User().Value }));
 
         // Assert
         added.Invite.ExpiresAt.ShouldBeInRange(before + Invite.Lifetime, DateTimeOffset.UtcNow + Invite.Lifetime);
@@ -61,7 +61,7 @@ public class AddInviteCommandTests : TestBase
 
         // Act
         var act = () => scope.SendAsync(new AddInvite.Command(
-            new FakeInviteForCreationDto().Generate() with { Role = UserRole.User().Value }));
+            FakeInviteForCreationDto.New.Create() with { Role = UserRole.User().Value }));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -79,9 +79,9 @@ public class AddInviteCommandTests : TestBase
 
         // Act
         var asAdmin = () => scope.SendAsync(new AddInvite.Command(
-            new FakeInviteForCreationDto().Generate() with { Role = UserRole.Admin().Value }));
+            FakeInviteForCreationDto.New.Create() with { Role = UserRole.Admin().Value }));
         var asUser = await scope.SendAsync(new AddInvite.Command(
-            new FakeInviteForCreationDto().Generate() with { Role = UserRole.User().Value }));
+            FakeInviteForCreationDto.New.Create() with { Role = UserRole.User().Value }));
 
         // Assert
         await asAdmin.ShouldThrowAsync<ForbiddenAccessException>();
@@ -97,7 +97,7 @@ public class AddInviteCommandTests : TestBase
 
         // Act
         var act = () => scope.SendAsync(new AddInvite.Command(
-            new FakeInviteForCreationDto().Generate() with { Role = UserRole.User().Value, TenantId = other.Id }));
+            FakeInviteForCreationDto.New.Create() with { Role = UserRole.User().Value, TenantId = other.Id }));
 
         // Assert
         await act.ShouldThrowAsync<ForbiddenAccessException>();
@@ -112,7 +112,7 @@ public class AddInviteCommandTests : TestBase
         var scope = new TestingServiceScope();
 
         // Act
-        var act = () => scope.SendAsync(new AddInvite.Command(new FakeInviteForCreationDto().Generate() with
+        var act = () => scope.SendAsync(new AddInvite.Command(FakeInviteForCreationDto.New.Create() with
         {
             Role = UserRole.User().Value,
             Email = null,

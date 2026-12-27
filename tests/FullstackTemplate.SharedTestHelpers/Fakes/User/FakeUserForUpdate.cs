@@ -1,16 +1,10 @@
 namespace FullstackTemplate.SharedTestHelpers.Fakes.User;
 
-using AutoBogus;
 using FullstackTemplate.Server.Domain.Users.Models;
+using LeanFake;
 
-public sealed class FakeUserForUpdate : AutoFaker<UserForUpdate>
+[Fake<UserForUpdate>(typeof(UserRules))]
+public sealed partial class FakeUserForUpdate
 {
-    public FakeUserForUpdate()
-    {
-        RuleFor(x => x.FirstName, UserRules.FirstName);
-        RuleFor(x => x.LastName, UserRules.LastName);
-        RuleFor(x => x.Email, UserRules.Email);
-        RuleFor(x => x.Username, UserRules.Username);
-        RuleFor(x => x.Version, _ => 0u);
-    }
+    private static uint Version(Gen g) => 0;
 }

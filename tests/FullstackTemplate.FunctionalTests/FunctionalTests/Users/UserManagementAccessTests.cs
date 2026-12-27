@@ -103,13 +103,13 @@ public class UserManagementAccessTests : TestBase
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(
-            ApiRoutes.Users.Put(other.Id), new FakeUserForUpdateDto().Generate() with { Version = other.Version });
+            ApiRoutes.Users.Put(other.Id), FakeUserForUpdateDto.New.Create() with { Version = other.Version });
 
         // Assert
         await ShouldBeForbiddenAsync(result);
-        var firstName = await ExecuteDbContextAsync(db => db.Users
-            .Where(u => u.Id == other.Id).Select(u => u.FirstName).SingleAsync());
-        firstName.ShouldBe(other.FirstName);
+        var stored = await ExecuteDbContextAsync(db => db.Users.AsNoTracking().SingleAsync(u => u.Id == other.Id));
+        stored.FirstName.ShouldBe(other.FirstName);
+        stored.Version.ShouldBe(other.Version);
     }
 
     [Test]
@@ -118,7 +118,7 @@ public class UserManagementAccessTests : TestBase
         // Arrange
         var (member, _) = await AddTwoUsersAsync("User", "User");
         SignInAs(member);
-        var dto = new FakeUserForUpdateDto().Generate() with { Version = member.Version };
+        var dto = FakeUserForUpdateDto.New.Create() with { Version = member.Version };
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(member.Id), dto);
@@ -134,7 +134,7 @@ public class UserManagementAccessTests : TestBase
         // Arrange
         var (admin, other) = await AddTwoUsersAsync("Admin", "User");
         SignInAs(admin);
-        var dto = new FakeUserForUpdateDto().Generate() with { Version = other.Version };
+        var dto = FakeUserForUpdateDto.New.Create() with { Version = other.Version };
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(other.Id), dto);
@@ -156,7 +156,7 @@ public class UserManagementAccessTests : TestBase
 
         // Act
         var updated = await FactoryClient.PutJsonRequestAsync(
-            ApiRoutes.Users.Put(other.Id), new FakeUserForUpdateDto().Generate() with { Version = other.Version });
+            ApiRoutes.Users.Put(other.Id), FakeUserForUpdateDto.New.Create() with { Version = other.Version });
         var deleted = await FactoryClient.DeleteRequestAsync(ApiRoutes.Users.Delete(other.Id));
 
         // Assert

@@ -28,12 +28,14 @@ internal static partial class Templates
             Kind.Text or Kind.TimeZone => $"{f.Name} = input.{f.Name}!,",
             _ => $"{f.Name} = input.{f.Name}!.Value,",
         });
-        var derives = s.CreationFields.Select(f => $".Derive(i => i.{f.Name}, (_, _) => {n.Entity}Rules.{f.Name}(Faker))").ToList();
+        var derives = s.CreationFields.Select(f => f.Kind is Kind.Date or Kind.ZonedDate or Kind.Instant
+            ? $".Derive(i => i.{f.Name}, (_, ctx) => {n.Entity}Rules.{f.Name}(Gen.At(ctx.Now)))"
+            : $".Derive(i => i.{f.Name}, (_, _) => {n.Entity}Rules.{f.Name}(Gen.Shared))").ToList();
         derives[^1] += ";";
         var (owner, ownerVar) = s.Parent is { } p ? (p.Entity, p.Var) : ("Tenant", "tenant");
         string[] values = s.Parent is null ? ["Id = input.Id,", "TenantId = tenant.Id,", .. given] : ["Id = input.Id,", .. given];
         var first = s.Parent is null ? "" : $"{ownerVar}, ";
-        var usings = Usings(["Bogus", "Core", $"Fakes.{n.Plural}", n.Ns, $"{n.Ns}.Models",
+        var usings = Usings(["Core", $"Fakes.{n.Plural}", "LeanFake", n.Ns, $"{n.Ns}.Models",
             s.Parent?.Namespace ?? $"{n.Server}.Domain.Tenants"]);
         return $$"""
             namespace {{n.App}}.SharedTestHelpers.EntityGraphs;
@@ -43,8 +45,6 @@ internal static partial class Templates
             [GraphGraft]
             public static class {{n.Entity}}Blueprints
             {
-                private static readonly Faker Faker = new();
-
                 [Graft(Plural = "{{n.Plural}}")]
                 public static readonly ChildInputBlueprint<TestSeed, {{owner}}, {{n.Entity}}Input, {{n.Entity}}> {{n.Entity}} = Blueprint
                     .ChildFromInput<TestSeed, {{owner}}, {{n.Entity}}Input, {{n.Entity}}>(
@@ -63,13 +63,13 @@ internal static partial class Templates
         var e = s.Names.Entity;
         return f.Kind switch
         {
-            Kind.Text when f.Optional => $"Fit(f.Lorem.Sentence(), {e}.{f.Name}MaxLength)",
-            Kind.Text => $"Fit(f.Commerce.ProductName(), {e}.{f.Name}MaxLength)",
-            Kind.Int => $"f.Random.Int({e}.{f.Name}Minimum, {e}.{f.Name}Maximum)",
-            Kind.Bool => "f.Random.Bool()",
-            Kind.Date or Kind.ZonedDate => "DateOnly.FromDayNumber(f.Random.Int(738_000, 740_000))",
-            Kind.TimeZone => "f.PickRandom(TimeZones)",
-            Kind.Instant => "DateTimeOffset.FromUnixTimeSeconds(f.Random.Long(1_600_000_000, 1_900_000_000))",
+            Kind.Text when f.Optional => $"Fit(g.Lorem.Sentence(), {e}.{f.Name}MaxLength)",
+            Kind.Text => $"Fit(g.Commerce.ProductName(), {e}.{f.Name}MaxLength)",
+            Kind.Int => $"g.Random.Int({e}.{f.Name}Minimum, {e}.{f.Name}Maximum)",
+            Kind.Bool => "g.Random.Bool()",
+            Kind.Date or Kind.ZonedDate => "g.Date.FutureDateOnly()",
+            Kind.TimeZone => "g.PickRandom(TimeZones)",
+            Kind.Instant => "g.Date.FutureOffset()",
             Kind.ParentId => throw new InvalidOperationException("A reference has no rule: the graph adds its parent."),
         };
     }
@@ -77,7 +77,7 @@ internal static partial class Templates
     public static string Rules(Spec s)
     {
         var n = s.Names;
-        var rules = s.CreationFields.Select(f => $"public static {f.Type.TrimEnd('?')} {f.Name}(Faker f) => {RuleBody(s, f)};");
+        var rules = s.CreationFields.Select(f => $"public static {f.Type.TrimEnd('?')} {f.Name}(Gen g) => {RuleBody(s, f)};");
         var zones = s.HasZone
             ? """
                 private static readonly string[] TimeZones =
@@ -89,12 +89,12 @@ internal static partial class Templates
         return $$"""
             namespace {{n.App}}.SharedTestHelpers.Fakes.{{n.Plural}};
 
-            using Bogus;
             using {{n.Server}}.Domain.{{n.Plural}};
+            using LeanFake;
 
             /// <summary>
             /// The one definition of a realistic {{n.Words}}. Each method is named for the property that it fills.
-            /// The shape fakers and the entity graph blueprint use these methods, so a change here reaches all of them.
+            /// The shape fakes and the entity graph blueprint use these methods, so a change here reaches all of them.
             /// </summary>
             public static class {{n.Entity}}Rules
             {
@@ -112,26 +112,14 @@ internal static partial class Templates
     public static string FakeForCreationDto(Spec s)
     {
         var n = s.Names;
-        var rules = s.CreationFields.Select(f => $"RuleFor(x => x.{f.Name}, {n.Entity}Rules.{f.Name});").ToList();
-        var parameters = "";
-        if (s.Ref is { } r)
-        {
-            parameters = $"string {r.Camel}";
-            rules.Insert(0, $"RuleFor(x => x.{r.Name}, {r.Camel});");
-        }
         return $$"""
             namespace {{n.App}}.SharedTestHelpers.Fakes.{{n.Plural}};
 
-            using AutoBogus;
             using {{n.Server}}.Domain.{{n.Plural}}.Dtos;
+            using LeanFake;
 
-            public sealed class Fake{{n.Entity}}ForCreationDto : AutoFaker<{{n.Entity}}ForCreationDto>
-            {
-                public Fake{{n.Entity}}ForCreationDto({{parameters}})
-                {
-            {{Block(rules, 8)}}
-                }
-            }
+            [Fake<{{n.Entity}}ForCreationDto>(typeof({{n.Entity}}Rules))]
+            public sealed partial class Fake{{n.Entity}}ForCreationDto;
             """;
     }
 }

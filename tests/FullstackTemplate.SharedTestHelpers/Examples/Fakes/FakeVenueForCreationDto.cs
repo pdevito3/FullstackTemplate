@@ -1,13 +1,7 @@
 namespace FullstackTemplate.SharedTestHelpers.Examples.Fakes;
 
-using AutoBogus;
 using FullstackTemplate.Server.Examples.Venues.Dtos;
+using LeanFake;
 
-public sealed class FakeVenueForCreationDto : AutoFaker<VenueForCreationDto>
-{
-    public FakeVenueForCreationDto()
-    {
-        RuleFor(x => x.Name, VenueRules.Name);
-        RuleFor(x => x.TimeZone, VenueRules.TimeZone);
-    }
-}
+[Fake<VenueForCreationDto>(typeof(VenueRules))]
+public sealed partial class FakeVenueForCreationDto;

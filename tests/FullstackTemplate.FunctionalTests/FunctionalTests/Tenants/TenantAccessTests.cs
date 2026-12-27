@@ -207,7 +207,7 @@ public class TenantAccessTests : TestBase
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(
-            ApiRoutes.Tenants.Create, new FakeTenantForCreationDto().Generate());
+            ApiRoutes.Tenants.Create, FakeTenantForCreationDto.New.Create());
 
         // Assert
         await ShouldBeForbiddenAsync(result, AddTenantForbiddenDetail);
@@ -225,7 +225,7 @@ public class TenantAccessTests : TestBase
 
         // Act
         var added = await FactoryClient.PostJsonRequestAsync(
-            ApiRoutes.Tenants.Create, new FakeTenantForCreationDto().Generate());
+            ApiRoutes.Tenants.Create, FakeTenantForCreationDto.New.Create());
         var other = await FactoryClient.GetRequestAsync(ApiRoutes.Tenants.GetRecord(otherTenant.Id));
 
         // Assert
@@ -261,7 +261,7 @@ public class TenantAccessTests : TestBase
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(
-            ApiRoutes.Tenants.Create, new FakeTenantForCreationDto().Generate());
+            ApiRoutes.Tenants.Create, FakeTenantForCreationDto.New.Create());
 
         // Assert
         await ShouldBeForbiddenAsync(result, AddTenantForbiddenDetail);

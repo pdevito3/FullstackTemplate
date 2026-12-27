@@ -85,7 +85,7 @@ public class UserAllowedActionsTests : TestBase
         var (manager, admin) = await AddTwoUsersAsync("User", "Admin",
             first => first.AddPermissions([Permission.ManageUsers(), Permission.ReadUsers()]));
         SignInAs(manager);
-        var dto = new FakeUserForUpdateDto().Generate() with { Version = admin.Version };
+        var dto = FakeUserForUpdateDto.New.Create() with { Version = admin.Version };
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(admin.Id), dto);

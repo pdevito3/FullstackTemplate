@@ -17,10 +17,10 @@ public class UpdateUserCommandTests : TestBase
             .AddUser(out var fakeUser)
             .BuildAsync();
 
-        var updateDto = new FakeUserForUpdateDto()
-            .RuleFor(x => x.FirstName, _ => "UpdatedFirst")
-            .RuleFor(x => x.LastName, _ => "UpdatedLast")
-            .Generate() with { Version = fakeUser.Version };
+        var updateDto = FakeUserForUpdateDto.New
+            .WithFirstName("UpdatedFirst")
+            .WithLastName("UpdatedLast")
+            .Create() with { Version = fakeUser.Version };
 
         // Act
         var command = new UpdateUser.Command(fakeUser.Id, updateDto);
@@ -46,9 +46,9 @@ public class UpdateUserCommandTests : TestBase
             .AddUser(out var fakeUser)
             .BuildAsync();
 
-        var updateDto = new FakeUserForUpdateDto()
-            .RuleFor(x => x.Email, _ => "newemail@example.com")
-            .Generate() with { Version = fakeUser.Version };
+        var updateDto = FakeUserForUpdateDto.New
+            .WithEmail("newemail@example.com")
+            .Create() with { Version = fakeUser.Version };
 
         // Act
         var command = new UpdateUser.Command(fakeUser.Id, updateDto);

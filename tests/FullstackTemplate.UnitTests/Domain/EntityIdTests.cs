@@ -38,8 +38,8 @@ public class EntityIdTests
     public void each_entity_gets_an_id_with_its_prefix()
     {
         // Act
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate());
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.Admin() });
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create());
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.Admin() });
 
         // Assert
         tenant.Id.ShouldStartWith("ten_");
@@ -55,7 +55,7 @@ public class EntityIdTests
         var id = EntityId.New(Tenant.IdPrefix);
 
         // Act
-        var tenant = Tenant.Create(new FakeTenantForCreation().Generate() with { Id = id });
+        var tenant = Tenant.Create(FakeTenantForCreation.New.Create() with { Id = id });
 
         // Assert
         tenant.Id.ShouldBe(id);
@@ -68,7 +68,7 @@ public class EntityIdTests
         var id = EntityId.New(User.IdPrefix);
 
         // Act
-        var user = User.Create(new FakeUserForCreation().Generate() with { Id = id, Role = UserRole.Admin() });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Id = id, Role = UserRole.Admin() });
 
         // Assert
         user.Id.ShouldBe(id);
@@ -81,7 +81,7 @@ public class EntityIdTests
     public void tenant_rejects_an_id_without_the_tenant_prefix(string id)
     {
         // Act
-        var act = () => Tenant.Create(new FakeTenantForCreation().Generate() with { Id = id });
+        var act = () => Tenant.Create(FakeTenantForCreation.New.Create() with { Id = id });
 
         // Assert
         Should.Throw<ValidationException>(act).Message.ShouldContain("'ten_'");
@@ -92,7 +92,7 @@ public class EntityIdTests
     public void user_rejects_an_id_without_the_user_prefix(string id)
     {
         // Act
-        var act = () => User.Create(new FakeUserForCreation().Generate() with { Id = id });
+        var act = () => User.Create(FakeUserForCreation.New.Create() with { Id = id });
 
         // Assert
         Should.Throw<ValidationException>(act).Message.ShouldContain("'usr_'");

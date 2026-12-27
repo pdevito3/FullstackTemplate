@@ -27,7 +27,7 @@ public class CharacterPostgresCannotStoreTests : TestBase
         await InsertAsync(tenant);
         await InsertAsync(admin);
         FactoryClient.SignInAsAppUser(admin.Identifier);
-        var dto = new FakeUserForCreationDto().Generate();
+        var dto = FakeUserForCreationDto.New.Create();
         var body = Json(dto);
         body["firstName"] = "Ada\0";
 
@@ -116,21 +116,21 @@ public class CharacterPostgresCannotStoreTests : TestBase
         switch (endpoint)
         {
             case "add user":
-                return (HttpMethod.Post, ApiRoutes.Users.Create, Json(new FakeUserForCreationDto().Generate()));
+                return (HttpMethod.Post, ApiRoutes.Users.Create, Json(FakeUserForCreationDto.New.Create()));
             case "update user":
                 return (HttpMethod.Put, ApiRoutes.Users.Put(admin.Id),
-                    Json(new FakeUserForUpdateDto().Generate() with { Version = admin.Version }));
+                    Json(FakeUserForUpdateDto.New.Create() with { Version = admin.Version }));
             case "initiate user and tenant":
                 SignInAsTrustedMachineClient();
-                return (HttpMethod.Post, ApiRoutes.Users.Initiate, Json(new FakeInitiateUserAndTenantDto().Generate()));
+                return (HttpMethod.Post, ApiRoutes.Users.Initiate, Json(FakeInitiateUserAndTenantDto.New.Create()));
             case "add tenant":
                 SignInAsTrustedMachineClient();
-                return (HttpMethod.Post, ApiRoutes.Tenants.Create, Json(new FakeTenantForCreationDto().Generate()));
+                return (HttpMethod.Post, ApiRoutes.Tenants.Create, Json(FakeTenantForCreationDto.New.Create()));
             case "update tenant":
                 return (HttpMethod.Put, ApiRoutes.Tenants.Put(tenant.Id),
                     Json(new TenantForUpdateDto { Name = $"Tenant {Guid.NewGuid()}", Version = tenant.Version }));
             case "add agent":
-                return (HttpMethod.Post, ApiRoutes.Agents.Create, Json(new FakeAgentForCreationDto().Generate()));
+                return (HttpMethod.Post, ApiRoutes.Agents.Create, Json(FakeAgentForCreationDto.New.Create()));
             default:
                 throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, null);
         }

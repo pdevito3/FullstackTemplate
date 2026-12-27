@@ -91,7 +91,7 @@ public class RevokeInviteCommandTests : TestBase
         await scope.StartGraph(out _).AddInvite(out var invite, i => i.Token = token).BuildAsync();
         var claimer = new TestingServiceScope();
         claimer.SignInAsNewUser();
-        await claimer.SendAsync(new ClaimInvite.Command(new FakeClaimInviteDto(token).Generate()));
+        await claimer.SendAsync(new ClaimInvite.Command(FakeClaimInviteDto.New.WithToken(token).Create()));
 
         // Act
         var act = () => scope.SendAsync(new RevokeInvite.Command(invite.Id));

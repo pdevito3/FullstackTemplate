@@ -1,16 +1,12 @@
 namespace FullstackTemplate.SharedTestHelpers.Fakes.Agent;
 
-using AutoBogus;
 using FullstackTemplate.Server.Domain.Agents.Dtos;
+using LeanFake;
 
-public sealed class FakeAgentForCreationDto : AutoFaker<AgentForCreationDto>
+[Fake<AgentForCreationDto>(typeof(AgentRules))]
+public sealed partial class FakeAgentForCreationDto
 {
-    public FakeAgentForCreationDto()
-    {
-        RuleFor(x => x.TenantId, _ => null);
-        RuleFor(x => x.Name, AgentRules.Name);
-        RuleFor(x => x.ClientId, AgentRules.ClientId);
-        RuleFor(x => x.Mode, AgentRules.Mode);
-        RuleFor(x => x.Permissions, _ => []);
-    }
+    private static string? TenantId(Gen g) => null;
+
+    private static IReadOnlyList<string> Permissions(Gen g) => [];
 }

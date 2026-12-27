@@ -276,7 +276,7 @@ public class WorkshopCheckOrderTests : TestBase
     {
         FactoryClient.SignInAsAppUser(organizer.Identifier);
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Workshops.Create,
-            new FakeWorkshopForCreationDto(venue.Id).Generate());
+            FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create());
         result.StatusCode.ShouldBe(HttpStatusCode.Created);
         return (await result.Content.ReadFromJsonAsync<WorkshopDto>()).ShouldNotBeNull();
     }

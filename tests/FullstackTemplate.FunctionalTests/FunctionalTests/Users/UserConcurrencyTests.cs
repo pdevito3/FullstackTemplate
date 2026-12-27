@@ -22,12 +22,12 @@ public class UserConcurrencyTests : TestBase
             .BuildAsync();
         FactoryClient.SignInAsAppUser(user.Identifier);
         var first = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(user.Id),
-            new FakeUserForUpdateDto().Generate() with { Version = user.Version });
+            FakeUserForUpdateDto.New.Create() with { Version = user.Version });
         first.StatusCode.ShouldBe(HttpStatusCode.OK);
 
         // Act
         var result = await FactoryClient.PutJsonRequestAsync(ApiRoutes.Users.Put(user.Id),
-            new FakeUserForUpdateDto().Generate() with { Version = user.Version });
+            FakeUserForUpdateDto.New.Create() with { Version = user.Version });
 
         // Assert
         result.StatusCode.ShouldBe(HttpStatusCode.Conflict);

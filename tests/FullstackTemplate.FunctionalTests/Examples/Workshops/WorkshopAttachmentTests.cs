@@ -402,7 +402,7 @@ public class WorkshopAttachmentTests : TestBase
 
         FactoryClient.SignInAsAppUser(users[0].Identifier);
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Workshops.Create,
-            new FakeWorkshopForCreationDto(venue.Id).Generate());
+            FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create());
         result.StatusCode.ShouldBe(HttpStatusCode.Created);
         return (users[0], users[1], (await result.Content.ReadFromJsonAsync<WorkshopDto>()).ShouldNotBeNull());
     }

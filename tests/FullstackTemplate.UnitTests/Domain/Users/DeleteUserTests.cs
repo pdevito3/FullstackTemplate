@@ -11,7 +11,7 @@ public class DeleteUserTests
     public void a_delete_queues_user_deleted_with_the_user_id()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
         var kept = ((ManagerDecision.Kept)TenantManagers.Decide(new ManagerCase(user, new ManagerChange.Removal(), []))).Proof;
 
         // Act
@@ -25,7 +25,7 @@ public class DeleteUserTests
     public void the_proof_of_a_role_change_is_refused()
     {
         // Arrange
-        var user = User.Create(new FakeUserForCreation().Generate() with { Role = UserRole.User().Value });
+        var user = User.Create(FakeUserForCreation.New.Create() with { Role = UserRole.User().Value });
         var roleChange = ((ManagerDecision.Kept)TenantManagers.Decide(
             new ManagerCase(user, new ManagerChange.NewRoles(new HashSet<UserRole> { UserRole.User() }), []))).Proof;
 

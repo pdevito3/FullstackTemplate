@@ -38,7 +38,7 @@ public class WorkshopTenantDeleteRaceTests : TestBase
         // Act
         var delete = underTest.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.ReachedAsync();
-        var add = rival.SendAsync(new AddWorkshop.Command(new FakeWorkshopForCreationDto(venue.Id).Generate()));
+        var add = rival.SendAsync(new AddWorkshop.Command(FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create()));
         await pause.WaitUntilBlockedAsync(add);
         pause.Release();
 
@@ -66,7 +66,7 @@ public class WorkshopTenantDeleteRaceTests : TestBase
         rival.SetUserWithDefaults(identifier: admin.Identifier);
 
         // Act
-        var add = underTest.SendAsync(new AddWorkshop.Command(new FakeWorkshopForCreationDto(venue.Id).Generate()));
+        var add = underTest.SendAsync(new AddWorkshop.Command(FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create()));
         await pause.ReachedAsync();
         var delete = rival.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.WaitUntilBlockedAsync(delete);
@@ -97,7 +97,7 @@ public class WorkshopTenantDeleteRaceTests : TestBase
         rival.SetUserWithDefaults(identifier: admin.Identifier);
 
         // Act
-        var add = underTest.SendAsync(new AddWorkshop.Command(new FakeWorkshopForCreationDto(venue.Id).Generate()));
+        var add = underTest.SendAsync(new AddWorkshop.Command(FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create()));
         await pause.ReachedAsync();
         var delete = rival.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.WaitUntilBlockedAsync(delete);

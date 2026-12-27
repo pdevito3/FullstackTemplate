@@ -24,7 +24,7 @@ public class AddAgentCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var dto = new FakeAgentForCreationDto().Generate() with { Permissions = [Permission.Names.ManageTenant] };
+        var dto = FakeAgentForCreationDto.New.Create() with { Permissions = [Permission.Names.ManageTenant] };
 
         // Act
         var agentReturned = await testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -50,7 +50,7 @@ public class AddAgentCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var dto = new FakeAgentForCreationDto().Generate() with { Permissions = null };
+        var dto = FakeAgentForCreationDto.New.Create() with { Permissions = null };
 
         // Act
         var agentReturned = await testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -64,7 +64,7 @@ public class AddAgentCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var dto = new FakeAgentForCreationDto().Generate() with { Mode = "machine" };
+        var dto = FakeAgentForCreationDto.New.Create() with { Mode = "machine" };
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -91,7 +91,7 @@ public class AddAgentCommandTests : TestBase
         underTest.SetUserWithDefaults(identifier: admin.Identifier);
         var delete = deleter.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.ReachedAsync();
-        var dto = new FakeAgentForCreationDto().Generate() with { Mode = "machine" };
+        var dto = FakeAgentForCreationDto.New.Create() with { Mode = "machine" };
 
         // Act
         var add = underTest.SendAsync(new AddAgent.Command(dto));
@@ -116,7 +116,7 @@ public class AddAgentCommandTests : TestBase
         var testingServiceScope = new TestingServiceScope();
         await testingServiceScope.StartGraph(out _).AddTenant(out var tenant).BuildAsync();
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
-        var dto = new FakeAgentForCreationDto().Generate() with
+        var dto = FakeAgentForCreationDto.New.Create() with
         {
             Mode = "machine",
             TenantId = tenant.Id,
@@ -138,7 +138,7 @@ public class AddAgentCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
-        var dto = new FakeAgentForCreationDto().Generate() with { Mode = "machine" };
+        var dto = FakeAgentForCreationDto.New.Create() with { Mode = "machine" };
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -153,7 +153,7 @@ public class AddAgentCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         await testingServiceScope.StartGraph(out _).AddTenant(out var otherTenant).BuildAsync();
-        var dto = new FakeAgentForCreationDto().Generate() with { TenantId = otherTenant.Id };
+        var dto = FakeAgentForCreationDto.New.Create() with { TenantId = otherTenant.Id };
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -170,7 +170,7 @@ public class AddAgentCommandTests : TestBase
         var testingServiceScope = new TestingServiceScope();
         await testingServiceScope.StartGraph(out _).AddUser(out var member, u => u.Role = "User").BuildAsync();
         testingServiceScope.SetUserWithDefaults(identifier: member.Identifier);
-        var dto = new FakeAgentForCreationDto().Generate();
+        var dto = FakeAgentForCreationDto.New.Create();
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -189,7 +189,7 @@ public class AddAgentCommandTests : TestBase
         member.AddPermission(Permission.ManageAgents());
         await graph.BuildAsync();
         testingServiceScope.SetUserWithDefaults(identifier: member.Identifier);
-        var dto = new FakeAgentForCreationDto().Generate() with { Permissions = [Permission.Names.ManageTenant] };
+        var dto = FakeAgentForCreationDto.New.Create() with { Permissions = [Permission.Names.ManageTenant] };
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -206,7 +206,7 @@ public class AddAgentCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         await testingServiceScope.StartGraph(out _).AddAgent(out var agent).BuildAsync();
-        var dto = new FakeAgentForCreationDto().Generate() with { ClientId = agent.ClientId };
+        var dto = FakeAgentForCreationDto.New.Create() with { ClientId = agent.ClientId };
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -221,7 +221,7 @@ public class AddAgentCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         await testingServiceScope.StartGraph(out _).AddTenant(out _).AddAgent(out var otherTenantAgent).BuildAsync();
-        var dto = new FakeAgentForCreationDto().Generate() with { ClientId = otherTenantAgent.ClientId };
+        var dto = FakeAgentForCreationDto.New.Create() with { ClientId = otherTenantAgent.ClientId };
 
         // Act
         var agentReturned = await testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -240,7 +240,7 @@ public class AddAgentCommandTests : TestBase
             .AddTenant(out _).AddAgent(out var machineAgent, a => a.Mode = "machine")
             .BuildAsync();
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
-        var dto = new FakeAgentForCreationDto().Generate() with
+        var dto = FakeAgentForCreationDto.New.Create() with
         {
             Mode = "machine",
             ClientId = machineAgent.ClientId,
@@ -262,7 +262,7 @@ public class AddAgentCommandTests : TestBase
         await testingServiceScope.StartGraph(out _)
             .AddTenant(out _).AddAgent(out var machineAgent, a => a.Mode = "machine")
             .BuildAsync();
-        var dto = new FakeAgentForCreationDto().Generate() with { ClientId = machineAgent.ClientId, Mode = "delegated" };
+        var dto = FakeAgentForCreationDto.New.Create() with { ClientId = machineAgent.ClientId, Mode = "delegated" };
 
         // Act
         var act = () => testingServiceScope.SendAsync(new AddAgent.Command(dto));
@@ -281,7 +281,7 @@ public class AddAgentCommandTests : TestBase
         var testingServiceScope = new TestingServiceScope();
         await testingServiceScope.StartGraph(out _).AddTenant(out _).AddAgent(out var delegatedAgent).BuildAsync();
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
-        var dto = new FakeAgentForCreationDto().Generate() with
+        var dto = FakeAgentForCreationDto.New.Create() with
         {
             Mode = "machine",
             ClientId = delegatedAgent.ClientId,
@@ -304,7 +304,7 @@ public class AddAgentCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
-        var dto = new FakeAgentForCreationDto().Generate() with
+        var dto = FakeAgentForCreationDto.New.Create() with
         {
             Mode = mode,
             ClientId = TestFixture.FirstPartyClientId,
@@ -332,7 +332,7 @@ public class AddAgentCommandTests : TestBase
         // Arrange
         var testingServiceScope = new TestingServiceScope();
         testingServiceScope.SetMachineClient(TestFixture.TrustedMachineClientId);
-        var dto = new FakeAgentForCreationDto().Generate() with
+        var dto = FakeAgentForCreationDto.New.Create() with
         {
             Mode = mode,
             ClientId = clientId,
@@ -354,7 +354,7 @@ public class AddAgentCommandTests : TestBase
     {
         // Arrange
         var testingServiceScope = new TestingServiceScope();
-        var clientId = new FakeAgentForCreationDto().Generate().ClientId;
+        var clientId = FakeAgentForCreationDto.New.Create().ClientId;
         var graph = testingServiceScope.StartGraph(out _)
             .AddTenants(out _, 2)
             .AddAgents(out _, a => { a.Mode = "machine"; a.ClientId = clientId; });
@@ -375,7 +375,7 @@ public class AddAgentCommandTests : TestBase
         var testingServiceScope = new TestingServiceScope();
         await testingServiceScope.StartGraph(out _).AddAgent(out var agent).BuildAsync();
         await testingServiceScope.SendAsync(new DeleteAgent.Command(agent.Id));
-        var dto = new FakeAgentForCreationDto().Generate() with { ClientId = agent.ClientId };
+        var dto = FakeAgentForCreationDto.New.Create() with { ClientId = agent.ClientId };
 
         // Act
         var agentReturned = await testingServiceScope.SendAsync(new AddAgent.Command(dto));

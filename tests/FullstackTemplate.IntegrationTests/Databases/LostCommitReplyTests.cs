@@ -62,7 +62,7 @@ public class LostCommitReplyTests : TestBase
         failCommit.Arm();
 
         // Act
-        var added = await scope.SendAsync(new AddTenant.Command(new FakeTenantForCreationDto().Generate()));
+        var added = await scope.SendAsync(new AddTenant.Command(FakeTenantForCreationDto.New.Create()));
 
         // Assert
         failCommit.Failures.ShouldBe(1);
@@ -91,7 +91,7 @@ public class LostCommitReplyTests : TestBase
         failCommit.Arm();
 
         // Act
-        var added = await scope.SendAsync(new AddAgent.Command(new FakeAgentForCreationDto().Generate()));
+        var added = await scope.SendAsync(new AddAgent.Command(FakeAgentForCreationDto.New.Create()));
 
         // Assert
         failCommit.Failures.ShouldBe(1);

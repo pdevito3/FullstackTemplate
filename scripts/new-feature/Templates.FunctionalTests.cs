@@ -23,7 +23,7 @@ internal static partial class Templates
     {
         var n = s.Names;
         var (e, v, t) = (n.Entity, n.Var, s.Title.Name);
-        var (keep, fake) = s.Ref is { } r ? ($"var {v} = ", $"new Fake{e}ForCreationDto({v}.{r.Name})") : ("", $"new Fake{e}ForCreationDto()");
+        var (keep, fake) = s.Ref is { } r ? ($"var {v} = ", $"Fake{e}ForCreationDto.New.With{r.Name}({v}.{r.Name})") : ("", $"Fake{e}ForCreationDto.New");
         return $$"""
             namespace {{n.App}}.FunctionalTests.FunctionalTests.{{n.Plural}};
 
@@ -47,7 +47,7 @@ internal static partial class Templates
                 {
                     // Arrange
                     {{keep}}await Add{{e}}AndSignInAsync("Admin");
-                    var added = await FactoryClient.PostJsonRequestAsync(Route, {{fake}}.Generate());
+                    var added = await FactoryClient.PostJsonRequestAsync(Route, {{fake}}.Create());
                     added.StatusCode.ShouldBe(HttpStatusCode.Created);
                     var created = (await added.Content.ReadFromJsonAsync<{{e}}Dto>()).ShouldNotBeNull();
                     added.Headers.Location.ShouldNotBeNull().ToString().ShouldEndWith($"/{{n.KebabPlural}}/{created.Id}");
@@ -76,7 +76,7 @@ internal static partial class Templates
                     // Act
                     var read = await FactoryClient.GetRequestAsync($"{Route}/{{{v}}.Id}");
                     var list = await FactoryClient.GetRequestAsync(Route);
-                    var add = await FactoryClient.PostJsonRequestAsync(Route, {{fake}}.Generate());
+                    var add = await FactoryClient.PostJsonRequestAsync(Route, {{fake}}.Create());
 
                     // Assert
                     read.StatusCode.ShouldBe(HttpStatusCode.OK);

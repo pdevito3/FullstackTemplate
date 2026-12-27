@@ -37,7 +37,7 @@ public class AgentCallerTests : TestBase
 
         // Act
         var renamed = await testingServiceScope.SendAsync(new UpdateTenant.Command(tenant.Id, await NewTenantNameAsync(tenant.Id)));
-        var addUser = () => testingServiceScope.SendAsync(new AddUser.Command(new FakeUserForCreationDto().Generate()));
+        var addUser = () => testingServiceScope.SendAsync(new AddUser.Command(FakeUserForCreationDto.New.Create()));
 
         // Assert
         renamed.Id.ShouldBe(tenant.Id);
@@ -148,11 +148,11 @@ public class AgentCallerTests : TestBase
         var serviceAccount = $"service-account-{machineAgent.ClientId}";
         var tenantBAdmin = new TestingServiceScope();
         await tenantBAdmin.SendAsync(new AddUser.Command(
-            new FakeUserForCreationDto().Generate() with { Identifier = serviceAccount }));
+            FakeUserForCreationDto.New.Create() with { Identifier = serviceAccount }));
 
         // Act
         var register = () => tenantBAdmin.SendAsync(new AddAgent.Command(
-            new FakeAgentForCreationDto().Generate() with { ClientId = machineAgent.ClientId, Mode = "delegated" }));
+            FakeAgentForCreationDto.New.Create() with { ClientId = machineAgent.ClientId, Mode = "delegated" }));
         var conflict = await register.ShouldThrowAsync<ConflictException>();
 
         var machine = new TestingServiceScope();
@@ -182,7 +182,7 @@ public class AgentCallerTests : TestBase
 
         // Act
         var renamed = await testingServiceScope.SendAsync(new UpdateTenant.Command(tenant.Id, name));
-        var addUser = () => testingServiceScope.SendAsync(new AddUser.Command(new FakeUserForCreationDto().Generate()));
+        var addUser = () => testingServiceScope.SendAsync(new AddUser.Command(FakeUserForCreationDto.New.Create()));
 
         // Assert
         renamed.Name.ShouldBe(name.Name);
@@ -254,7 +254,7 @@ public class AgentCallerTests : TestBase
             .Where(t => t.Id == tenantId)
             .Select(t => t.Version)
             .SingleAsync());
-        return new TenantForUpdateDto { Name = new FakeTenantForCreationDto().Generate().Name, Version = version };
+        return new TenantForUpdateDto { Name = FakeTenantForCreationDto.New.Create().Name, Version = version };
     }
 
     private static TenantParametersDto AllTenantsPage() => TenantParametersDto.From(null, 500, null, null);

@@ -1,14 +1,10 @@
 namespace FullstackTemplate.SharedTestHelpers.Fakes.Tenant;
 
-using AutoBogus;
 using FullstackTemplate.Server.Domain.Tenants.Models;
+using LeanFake;
 
-public sealed class FakeTenantForCreation : AutoFaker<TenantForCreation>
+[Fake<TenantForCreation>(typeof(TenantRules))]
+public sealed partial class FakeTenantForCreation
 {
-    public FakeTenantForCreation()
-    {
-        // A null ID makes the domain factory generate a new ID.
-        RuleFor(x => x.Id, _ => null);
-        RuleFor(x => x.Name, TenantRules.Name);
-    }
+    private static string? Id(Gen g) => null;
 }

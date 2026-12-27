@@ -24,10 +24,10 @@ public class UserCreationAccessTests : TestBase
         await InsertAsync(tenant);
         var identifier = $"outsider-{Guid.NewGuid()}";
         FactoryClient.SignInAsAppUser(identifier);
-        var dto = new FakeUserForCreationDto()
-            .RuleFor(x => x.TenantId, _ => tenant.Id)
-            .RuleFor(x => x.Identifier, _ => identifier)
-            .Generate();
+        var dto = FakeUserForCreationDto.New
+            .WithTenantId(tenant.Id)
+            .WithIdentifier(identifier)
+            .Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -43,7 +43,7 @@ public class UserCreationAccessTests : TestBase
         var (_, admin) = await AddTenantWithUserAsync("Admin");
         var (otherTenant, _) = await AddTenantWithUserAsync("Admin");
         SignInAs(admin);
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.TenantId, _ => otherTenant.Id).Generate();
+        var dto = FakeUserForCreationDto.New.WithTenantId(otherTenant.Id).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -60,7 +60,7 @@ public class UserCreationAccessTests : TestBase
         // Arrange
         var (tenant, admin) = await AddTenantWithUserAsync("Admin");
         SignInAs(admin);
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.TenantId, _ => requestedTenantId).Generate();
+        var dto = FakeUserForCreationDto.New.WithTenantId(requestedTenantId).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -76,7 +76,7 @@ public class UserCreationAccessTests : TestBase
     {
         // Arrange
         FactoryClient.SignInAsAppUser($"new-{Guid.NewGuid()}");
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, dto);
@@ -90,7 +90,7 @@ public class UserCreationAccessTests : TestBase
     {
         // Arrange
         FactoryClient.SetFakeBearerToken(new Dictionary<string, object> { ["client_id"] = "m2m" });
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, dto);
@@ -104,7 +104,7 @@ public class UserCreationAccessTests : TestBase
     public async Task user_with_no_user_record_can_start_a_tenant_for_themselves()
     {
         // Arrange
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
         FactoryClient.SignInAsAppUser(dto.Identifier);
 
         // Act
@@ -120,7 +120,7 @@ public class UserCreationAccessTests : TestBase
         // Arrange
         var (_, member) = await AddTenantWithUserAsync("User");
         SignInAs(member);
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.Role, _ => "Admin").Generate();
+        var dto = FakeUserForCreationDto.New.WithRole("Admin").Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -152,7 +152,7 @@ public class UserCreationAccessTests : TestBase
         // Arrange
         var (_, admin) = await AddTenantWithUserAsync("Admin");
         SignInAs(admin);
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.Identifier, _ => admin.Identifier).Generate();
+        var dto = FakeUserForCreationDto.New.WithIdentifier(admin.Identifier).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -176,7 +176,7 @@ public class UserCreationAccessTests : TestBase
         SignInAs(admin);
         var identifier = Guid.NewGuid().ToString();
         var dtos = Enumerable.Range(0, 5)
-            .Select(_ => new FakeUserForCreationDto().RuleFor(x => x.Identifier, _ => identifier).Generate())
+            .Select(_ => FakeUserForCreationDto.New.WithIdentifier(identifier).Create())
             .ToList();
 
         // Act
@@ -195,7 +195,7 @@ public class UserCreationAccessTests : TestBase
         // Arrange
         var (tenant, _) = await AddTenantWithUserAsync("Admin");
         SignInAsTrustedMachineClient();
-        var dto = new FakeUserForCreationDto().RuleFor(x => x.TenantId, _ => tenant.Id).Generate();
+        var dto = FakeUserForCreationDto.New.WithTenantId(tenant.Id).Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -211,7 +211,7 @@ public class UserCreationAccessTests : TestBase
     {
         // Arrange
         SignInAsTrustedMachineClient();
-        var dto = new FakeUserForCreationDto().Generate();
+        var dto = FakeUserForCreationDto.New.Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Create, dto);
@@ -227,7 +227,7 @@ public class UserCreationAccessTests : TestBase
     {
         // Arrange
         SignInAsTrustedMachineClient();
-        var dto = new FakeInitiateUserAndTenantDto().Generate();
+        var dto = FakeInitiateUserAndTenantDto.New.Create();
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Users.Initiate, dto);

@@ -37,7 +37,7 @@ public class TenantDeleteRaceTests : TestBase
         // Act
         var delete = underTest.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.ReachedAsync();
-        var add = rival.SendAsync(new AddAgent.Command(new FakeAgentForCreationDto().Generate()));
+        var add = rival.SendAsync(new AddAgent.Command(FakeAgentForCreationDto.New.Create()));
         await pause.WaitUntilBlockedAsync(add);
         pause.Release();
 
@@ -64,7 +64,7 @@ public class TenantDeleteRaceTests : TestBase
         rival.SetUserWithDefaults(identifier: admin.Identifier);
 
         // Act
-        var add = underTest.SendAsync(new AddAgent.Command(new FakeAgentForCreationDto().Generate()));
+        var add = underTest.SendAsync(new AddAgent.Command(FakeAgentForCreationDto.New.Create()));
         await pause.ReachedAsync();
         var delete = rival.SendAsync(new DeleteTenant.Command(tenant.Id));
         await pause.WaitUntilBlockedAsync(delete);
@@ -92,7 +92,7 @@ public class TenantDeleteRaceTests : TestBase
         var rival = new TestingServiceScope();
         underTest.SetUserWithDefaults(identifier: admin.Identifier);
         rival.SetUserWithDefaults(identifier: admin.Identifier);
-        var newUser = new FakeUserForCreationDto().RuleFor(x => x.Role, _ => "User").Generate();
+        var newUser = FakeUserForCreationDto.New.WithRole("User").Create();
 
         // Act
         var delete = underTest.SendAsync(new DeleteTenant.Command(tenant.Id));
@@ -122,7 +122,7 @@ public class TenantDeleteRaceTests : TestBase
         var rival = new TestingServiceScope();
         underTest.SetUserWithDefaults(identifier: admin.Identifier);
         rival.SetUserWithDefaults(identifier: admin.Identifier);
-        var newUser = new FakeUserForCreationDto().RuleFor(x => x.Role, _ => "User").Generate();
+        var newUser = FakeUserForCreationDto.New.WithRole("User").Create();
 
         // Act
         var add = underTest.SendAsync(new AddUser.Command(newUser));

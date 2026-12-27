@@ -77,7 +77,7 @@ public class TenantConcurrencyTests : TestBase
     {
         // Arrange
         var tenant = await AddTenantAndSignInAsAdminAsync();
-        var other = Tenant.Create(new FakeTenantForCreation().Generate());
+        var other = Tenant.Create(FakeTenantForCreation.New.Create());
         await InsertAsync(other);
         var loaded = await GetTenantAsync(tenant.Id);
         (await FactoryClient.PutJsonRequestAsync(ApiRoutes.Tenants.Put(tenant.Id),

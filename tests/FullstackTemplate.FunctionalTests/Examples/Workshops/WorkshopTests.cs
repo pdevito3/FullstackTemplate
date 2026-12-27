@@ -26,13 +26,13 @@ public class WorkshopTests : TestBase
         // Arrange
         await AddTenantAndSignInAsync("Admin");
         var venueResult = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Venues.Create,
-            new FakeVenueForCreationDto().Generate());
+            FakeVenueForCreationDto.New.Create());
         venueResult.StatusCode.ShouldBe(HttpStatusCode.Created);
         var venueId = (await venueResult.Content.ReadFromJsonAsync<VenueIdOnly>()).ShouldNotBeNull().Id;
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Workshops.Create,
-            new FakeWorkshopForCreationDto(venueId).Generate());
+            FakeWorkshopForCreationDto.New.WithVenueId(venueId).Create());
 
         // Assert
         result.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -50,7 +50,7 @@ public class WorkshopTests : TestBase
 
         // Act
         var result = await FactoryClient.PostJsonRequestAsync(ApiRoutes.Workshops.Create,
-            new FakeWorkshopForCreationDto(venue.Id).Generate());
+            FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create());
 
         // Assert
         result.StatusCode.ShouldBe(HttpStatusCode.Created);
@@ -62,7 +62,7 @@ public class WorkshopTests : TestBase
     {
         // Arrange
         var (_, _, venue) = await AddVenueAndSignInAsync("Admin");
-        var added = await SendAsync(new AddWorkshop.Command(new FakeWorkshopForCreationDto(venue.Id).Generate()));
+        var added = await SendAsync(new AddWorkshop.Command(FakeWorkshopForCreationDto.New.WithVenueId(venue.Id).Create()));
 
         // Act
         var result = await FactoryClient.GetRequestAsync(ApiRoutes.Workshops.Get(added.Id));

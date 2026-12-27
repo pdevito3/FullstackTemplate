@@ -1,8 +1,10 @@
 namespace FullstackTemplate.Server.Resources;
 
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
+using System.Reflection;
 using Databases;
 using Domain;
 using Domain.Invites.Dtos;
@@ -10,7 +12,6 @@ using Exceptions;
 using QueryKit;
 using QueryKit.Configuration;
 using QueryKit.Exceptions;
-using Sprache;
 
 /// <summary>
 /// Applies the <c>filters</c> and <c>sortOrder</c> values of a list request with QueryKit.
@@ -48,8 +49,7 @@ public static class QueryKitInputExtensions
             var predicate = FilterParser.ParseFilter<T>(filters, config);
             RefuseFieldsOutsideTheQuery<T>(FiltersParameter, predicate);
             RefusePartsOfFields<T>(FiltersParameter, predicate);
-            RefuseNullThatTheQueryCannotRun(predicate);
-            return query.Where(predicate);
+            return query.Where(ListNullChecks.Remove(predicate));
         });
 
     [SuppressMessage("ApiDesign", "RS0030:Do not use banned APIs",
@@ -87,27 +87,12 @@ public static class QueryKitInputExtensions
                 $"The {Words(parameter)} cannot use the expired state, because it depends on the time. Choose another field.");
     }
 
-    // QueryKit reads a member of a field, such as startsAt.ticks, also a private one. EF cannot translate most of them, and
-    // the query fails with 500 when it runs. So a filter or a sort uses only the fields of the list.
+    // QueryKit reads the public members of a field. EF cannot translate some of them, such as startsAt.ticks, and the query gives 500.
     private static void RefusePartsOfFields<T>(string parameter, Expression? expression)
     {
         if (expression is not null && PartReader.Reads(expression))
             throw new QueryInputException(parameter,
                 $"The {Words(parameter)} can use a field of the list, not a part of a field. Use one of these fields: {FieldsOf<T>()}.");
-    }
-
-    // QueryKit parses these filters, and the query fails with 500 when it runs:
-    // - ^$* null and !^$* null on a list field call ToLower on the null. https://github.com/pdevito3/QueryKit/issues/212
-    // - == null or != null on a list field compares the whole list, and EF cannot translate the compare of a projected
-    //   list. https://github.com/pdevito3/QueryKit/issues/211
-    private static void RefuseNullThatTheQueryCannotRun(Expression predicate)
-    {
-        var reader = new NullReader();
-        reader.Visit(predicate);
-        if (reader.CallsOnNull)
-            throw new QueryInputException(FiltersParameter, NullValueMessage);
-        if (reader.ComparesListWithNull)
-            throw new QueryInputException(FiltersParameter, ListFieldNullMessage);
     }
 
     private static string Words(string parameter) => parameter == SortOrderParameter ? "sort order" : "filter";
@@ -123,24 +108,18 @@ public static class QueryKitInputExtensions
             AddToSpan(exception);
             throw new QueryInputException(parameter, MessageFor<T>(parameter, exception), exception);
         }
-        // An operator that does not fit the type of the property fails in .NET, for example ^^ on a string.
-        // The message names .NET types, so the response gets a fixed message and the trace gets the exception.
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
-        {
-            AddToSpan(exception);
-            throw new QueryInputException(parameter, NotReadMessage(parameter), exception);
-        }
     }
 
     // A span never holds user-entered text, and the message of QueryKit can hold a value of the filter, as in "The value
     // 'x' is not a valid Int32". So the span gets only a message that holds no input: the place of a parse fault, or a
     // limit. The stack trace is that of the exception alone, because ToString() adds the messages of inner exceptions.
-    private static void AddToSpan(Exception exception)
+    private static void AddToSpan(QueryKitException exception)
     {
         var message = exception switch
         {
-            QueryKitInputLengthExceededException or QueryKitNestingDepthExceededException => exception.Message,
-            { InnerException: ParseException parse } => $"Failed at {parse.Position}.",
+            QueryKitInputLengthExceededException or QueryKitNestingDepthExceededException or QueryKitTermCountExceededException =>
+                exception.Message,
+            ParsingException { Line: { } line, Column: { } column } => $"Failed at Line {line}, Column {column}.",
             _ => exception.GetType().Name,
         };
         Activity.Current?.AddException(exception, new TagList
@@ -152,7 +131,7 @@ public static class QueryKitInputExtensions
 
     private static string MessageFor<T>(string parameter, QueryKitException exception) => exception switch
     {
-        QueryKitInputLengthExceededException => FilterTooLongMessage,
+        QueryKitInputLengthExceededException or QueryKitTermCountExceededException => FilterTooLongMessage,
         QueryKitNestingDepthExceededException => FilterTooDeepMessage,
         QueryKitDbContextTypeException or SoundsLikeNotImplementedException => SoundsLikeMessage,
         UnknownFilterPropertyException unknown =>
@@ -162,9 +141,10 @@ public static class QueryKitInputExtensions
         SortParsingException sort when sort.PropertyName.Length > 0 && !HasField<T>(sort.PropertyName) =>
             $"The sort order names the field {sort.PropertyName}, which this list does not have. Use one of these fields: {FieldsOf<T>()}.",
         _ when OperatorRefusal(exception)?.Reason == QueryKitParsingReason.NeedsList => InOperatorListMessage,
+        _ when OperatorRefusal(exception) is { Reason: QueryKitParsingReason.RefusesNull, Operator: "==" or "!=" } => ListFieldNullMessage,
         _ when OperatorRefusal(exception)?.Reason == QueryKitParsingReason.RefusesNull => NullValueMessage,
-        { InnerException: ParseException parse } =>
-            $"The {Words(parameter)} could not be read at character {parse.Position.Pos + 1}. Check the operator and the quotes there, then try again.",
+        ParsingException { Line: { } line, Column: { } column } =>
+            $"The {Words(parameter)} could not be read at {(line > 1 ? $"line {line}, " : "")}character {column}. Check the operator and the quotes there, then try again.",
         ParsingException { PropertyName: { } property } =>
             $"A value in the filter does not fit the field {property}. Change the value, then try again.",
         _ => NotReadMessage(parameter),
@@ -225,22 +205,25 @@ public static class QueryKitInputExtensions
         }
     }
 
-    private sealed class NullReader : ExpressionVisitor
+    // EF cannot translate a comparison of a projected list with null, and the query gives 500. QueryKit adds one to !^^ and %^^,
+    // and refuses one from the caller on a list that cannot be null. So on that list it is always false, and on a nullable
+    // list the caller gets a refusal.
+    private sealed class ListNullChecks : ExpressionVisitor
     {
-        public bool CallsOnNull { get; private set; }
-        public bool ComparesListWithNull { get; private set; }
+        // Reflection kind: a per-type cache. It reads each list property one time.
+        private static readonly ConcurrentDictionary<PropertyInfo, bool> CanBeNull = new();
 
-        protected override Expression VisitMethodCall(MethodCallExpression node)
-        {
-            CallsOnNull |= IsNull(node.Object);
-            return base.VisitMethodCall(node);
-        }
+        public static Expression<Func<T, bool>> Remove<T>(Expression<Func<T, bool>> predicate) =>
+            new ListNullChecks().VisitAndConvert(predicate, nameof(Remove));
 
         protected override Expression VisitBinary(BinaryExpression node)
         {
-            if (node.NodeType is ExpressionType.Equal or ExpressionType.NotEqual)
-                ComparesListWithNull |= (IsNull(node.Right) && IsList(node.Left.Type)) || (IsNull(node.Left) && IsList(node.Right.Type));
-            return base.VisitBinary(node);
+            if (node.NodeType is not (ExpressionType.Equal or ExpressionType.NotEqual) || !IsNull(node.Right) || !IsList(node.Left.Type))
+                return base.VisitBinary(node);
+            return node.Left is MemberExpression { Member: PropertyInfo property }
+                && !CanBeNull.GetOrAdd(property, p => new NullabilityInfoContext().Create(p).ReadState != NullabilityState.NotNull)
+                    ? Expression.Constant(node.NodeType == ExpressionType.NotEqual)
+                    : throw new QueryInputException(FiltersParameter, ListFieldNullMessage);
         }
 
         private static bool IsNull(Expression? expression) => expression switch

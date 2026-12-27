@@ -8,8 +8,7 @@ public class CustomQueryKitConfiguration(Action<QueryKitSettings>? configureSett
         // A filter that is too long or too deeply nested gets 400, so that one request cannot use a lot of parse time
         settings.MaxInputLength = FilterMaxLength;
         settings.MaxNestingDepth = FilterMaxNestingDepth;
-        // By default QueryKit puts each filter value into the SQL text, and the Npgsql span copies that text to db.query.text.
-        // A parameter keeps the user-entered text out of the trace.
+        // The database span copies the SQL text to db.query.text, so a filter value must be a parameter and not a literal.
         settings.ParameterizeFilterValues = true;
         configureSettings?.Invoke(settings);
     })

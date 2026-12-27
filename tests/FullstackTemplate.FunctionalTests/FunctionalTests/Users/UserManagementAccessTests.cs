@@ -107,9 +107,9 @@ public class UserManagementAccessTests : TestBase
 
         // Assert
         await ShouldBeForbiddenAsync(result);
-        var firstName = await ExecuteDbContextAsync(db => db.Users
-            .Where(u => u.Id == other.Id).Select(u => u.FirstName).SingleAsync());
-        firstName.ShouldBe(other.FirstName);
+        var stored = await ExecuteDbContextAsync(db => db.Users.AsNoTracking().SingleAsync(u => u.Id == other.Id));
+        stored.FirstName.ShouldBe(other.FirstName);
+        stored.Version.ShouldBe(other.Version);
     }
 
     [Test]

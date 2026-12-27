@@ -46,6 +46,12 @@ public class UserListQueryTests : TestBase
     [Arguments("""
         Permissions == "{permission}"
         """)]
+    [Arguments("""
+        Roles !^^ ["User"]
+        """)]
+    [Arguments("""
+        Roles %^^ ["Admin"]
+        """)]
     public async Task filter_on_a_dto_field_returns_the_matching_user(string filterTemplate)
     {
         // Arrange

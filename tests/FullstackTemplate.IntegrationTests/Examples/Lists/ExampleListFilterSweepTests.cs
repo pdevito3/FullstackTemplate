@@ -39,7 +39,7 @@ public class ExampleListFilterSweepTests : TestBase
         faults.ShouldBeEmpty();
     }
 
-    // QueryKit reads a member of a field, also a private one. EF cannot translate most of them.
+    // QueryKit reads the public members of a field, and EF cannot translate some of them
     [Test]
     [Arguments("startsAt.ticks > 5", null)]
     [Arguments("startsAt.utcTicks > 5", null)]

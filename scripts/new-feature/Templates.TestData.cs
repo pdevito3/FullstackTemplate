@@ -28,7 +28,6 @@ internal static partial class Templates
             Kind.Text or Kind.TimeZone => $"{f.Name} = input.{f.Name}!,",
             _ => $"{f.Name} = input.{f.Name}!.Value,",
         });
-        // A graph can have a frozen clock. A date rule gets its time, so that the fake date and the clock agree.
         var derives = s.CreationFields.Select(f => f.Kind is Kind.Date or Kind.ZonedDate or Kind.Instant
             ? $".Derive(i => i.{f.Name}, (_, ctx) => {n.Entity}Rules.{f.Name}(Gen.At(ctx.Now)))"
             : $".Derive(i => i.{f.Name}, (_, _) => {n.Entity}Rules.{f.Name}(Gen.Shared))").ToList();

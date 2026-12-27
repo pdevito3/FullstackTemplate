@@ -67,7 +67,6 @@ public sealed class TestFixture : IAsyncDisposable
         dbContext.Users.Add(Seed.User);
         await dbContext.SaveChangesAsync();
 
-        // Set TestContext so the DTO fakes use the seed tenant by default
         TestContext.DefaultTenantId = Seed.Tenant.Id;
     }
 
